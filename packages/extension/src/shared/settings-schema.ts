@@ -194,6 +194,20 @@ export const SETTINGS: SettingEntry[] = [
     recommended: 0.5,
   },
   {
+    id: 'crop',
+    section: 'Pages and PDF',
+    label: 'Crop sides',
+    help: 'Off keeps the full captured width (everything captured). Auto trims wide empty side margins.',
+    kind: 'choice',
+    choices: [
+      { value: 'off', label: 'Off' },
+      { value: 'auto', label: 'Auto' },
+    ],
+    get: (s) => s.crop,
+    set: (_s, v) => ({ crop: v === 'auto' ? 'auto' : 'off' }),
+    recommended: 'off',
+  },
+  {
     id: 'sheetHints',
     section: 'Pages and PDF',
     label: 'Suggest document pages when found',

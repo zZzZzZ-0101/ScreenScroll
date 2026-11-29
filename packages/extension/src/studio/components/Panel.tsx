@@ -604,7 +604,7 @@ function TextSizeCard(p: {
       <p className="pb-1 text-[12px] text-neutral-600 dark:text-neutral-300">
         {t('The page is {w} px wide, so it is scaled down to fit the paper.', {
           w: Math.round(p.contentWidth),
-        })}
+        })}{' '}
         {t('Books use 9–11 pt.')}
       </p>
       <div className="flex flex-wrap gap-1">

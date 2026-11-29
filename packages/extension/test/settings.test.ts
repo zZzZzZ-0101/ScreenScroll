@@ -19,7 +19,7 @@ describe('stored settings', () => {
         orientation: 'sideways',
         marginsMm: { top: -5, right: 20, bottom: 'x', left: 1e9 },
       },
-      crop: 'off',
+      crop: 'auto',
       breakStyle: 7,
       exportPreset: 'gif',
       filenameTemplate: 12,
@@ -34,7 +34,7 @@ describe('stored settings', () => {
     expect(s.page.paper).toBe('Letter');
     expect(s.page.orientation).toBe('portrait');
     expect(s.page.marginsMm).toEqual({ top: 10, right: 20, bottom: 10, left: 10 });
-    expect(s.crop).toBe('off');
+    expect(s.crop).toBe('auto');
     expect(s.breakStyle).toBe(1);
     expect(s.exportPreset).toBe('balanced');
     expect(s.filenameTemplate).toBe(DEFAULT_SETTINGS.filenameTemplate);
@@ -43,6 +43,13 @@ describe('stored settings', () => {
     expect(s.pdf.links).toBe(false);
     expect(s.pdf.header).toEqual({ left: '{title}', center: '', right: '' });
     expect(s.pdf.footer).toEqual(DEFAULT_SETTINGS.pdf.footer);
+  });
+
+  it('defaults crop to off (everything captured)', () => {
+    expect(DEFAULT_SETTINGS.crop).toBe('off');
+    expect(normalizeSettings({}).crop).toBe('off');
+    expect(normalizeSettings({ crop: 'bogus' }).crop).toBe('off');
+    expect(normalizeSettings({ crop: 'auto' }).crop).toBe('auto');
   });
 
   it('rejects unknown papers and NaN', () => {
@@ -56,7 +63,7 @@ describe('stored settings', () => {
   });
 
   it('is idempotent', () => {
-    const once = normalizeSettings({ crop: 'off', pdf: { outline: false } });
+    const once = normalizeSettings({ crop: 'auto', pdf: { outline: false } });
     expect(normalizeSettings(once)).toEqual(once);
   });
 

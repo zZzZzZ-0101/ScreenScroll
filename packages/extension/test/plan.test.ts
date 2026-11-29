@@ -105,6 +105,23 @@ describe('planPages and effectiveAnnotations', () => {
     expect(withPinned.debug.slices[0]!.breakKind).toBe('manual');
   });
 
+  it('keeps everything captured (no automatic side crop) under DEFAULT_SETTINGS', () => {
+    const s = makeSession(1920, 1600, [
+      { text: 'Centered column text', rect: { x: 610, y: 120, width: 700, height: 20 }, fontSizePx: 16 },
+    ]);
+    const a = makeAnalysis(1920, 1600);
+    const def = planPages(s, a, DEFAULT_SETTINGS, { annotations: [], crop: null });
+    expect(def.ok).toBe(true);
+    if (!def.ok) return;
+    expect(def.crop).toEqual({ x0: 0, x1: 1920, cropped: false });
+
+    const auto = planPages(s, a, { ...DEFAULT_SETTINGS, crop: 'auto' }, { annotations: [], crop: null });
+    expect(auto.ok).toBe(true);
+    if (!auto.ok) return;
+    expect(auto.crop.cropped).toBe(true);
+    expect(auto.crop.x1 - auto.crop.x0).toBeLessThan(900);
+  });
+
   it('includes derived page-number and running-header covers on document sheets', () => {
     const runs: TextRun[] = [
       // Running header at top of both sheets

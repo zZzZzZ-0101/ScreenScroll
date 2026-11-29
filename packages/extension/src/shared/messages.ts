@@ -46,6 +46,10 @@ export interface GrabFrame {
   crop: Rect;
   /** `innerWidth`, to derive the real DPR from the image width. */
   viewportWidth: number;
+  /** `innerHeight` and window scroll offsets, so background capture can skip CDP `clip` on exact-viewport grabs. */
+  viewportHeight?: number;
+  scrollX?: number;
+  scrollY?: number;
   /** DOM hints new in this frame (region coordinates). */
   hints: DomHints;
   /** Time spent collecting them, for the 50 ms budget. */
@@ -53,6 +57,8 @@ export interface GrabFrame {
   /** Background capture: the document region to picture (CSS px), instead of the screen,
    * and the page's device pixels per CSS px. */
   clip?: Rect;
+  /** Whether `clip` lies outside the live viewport (only then pass `captureBeyondViewport: true`). */
+  beyondViewport?: boolean;
   dpr?: number;
 }
 

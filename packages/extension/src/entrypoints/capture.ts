@@ -159,6 +159,13 @@ async function run(msg: StartCapture): Promise<void> {
   let size = { width: 0, height: 0 };
   /** Why the capture had to end and its frames were thrown away (shown on the page). */
   let abandoned: string | null = null;
+  const pillRef: { current: Pill | null } = { current: null };
+  const ensurePill = () => {
+    if (!pillRef.current) {
+      pillRef.current = makePill({ onPause: pause, onResume: resume, onStop: stop, onCancel: cancel });
+    }
+    return pillRef.current;
+  };
   const wake = () => {
     const list = resumeWaiters;
     resumeWaiters = [];
@@ -167,7 +174,7 @@ async function run(msg: StartCapture): Promise<void> {
   const cancel = () => {
     cancelled = true;
     paused = false;
-    pill.setPaused(false);
+    pillRef.current?.setPaused(false);
     wake();
     // A picker is waiting for the user: Esc is how it ends.
     if (picking) dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
@@ -175,21 +182,21 @@ async function run(msg: StartCapture): Promise<void> {
   const stop = () => {
     stopped = true;
     paused = false;
-    pill.setPaused(false);
+    pillRef.current?.setPaused(false);
     wake();
-    pill.set(tr('Stopping…'));
+    pillRef.current?.set(tr('Stopping…'));
   };
   const pause = () => {
     if (paused || cancelled || stopped) return;
     paused = true;
-    pill.setPaused(true);
-    pill.set(tr('Paused'));
+    pillRef.current?.setPaused(true);
+    pillRef.current?.set(tr('Paused'));
   };
   const resume = () => {
     if (!paused) return;
     paused = false;
-    pill.setPaused(false);
-    pill.set(tr('Resuming…'));
+    pillRef.current?.setPaused(false);
+    pillRef.current?.set(tr('Resuming…'));
     wake();
   };
   const waitIfPaused = async () => {
@@ -209,7 +216,6 @@ async function run(msg: StartCapture): Promise<void> {
     wake();
     log.restore();
   };
-  const pill = makePill({ onPause: pause, onResume: resume, onStop: stop, onCancel: cancel });
   control = { stop, cancel, pause, resume, isPaused: () => paused, sessionId: msg.sessionId };
   let unguard = () => {};
   // Esc must reach this page even if the user last clicked into an embedded frame.
@@ -222,15 +228,16 @@ async function run(msg: StartCapture): Promise<void> {
   try {
     addEventListener('keydown', onKey, true);
     if (msg.delayMs) {
+      const p = ensurePill();
       // UI §1 delayed capture: time to open a menu or hover a tooltip.
       for (let left = Math.ceil(msg.delayMs / 1000); left > 0 && !cancelled; left--) {
-        pill.set(tr('Capturing in {n} s', { n: left }));
+        p.set(tr('Capturing in {n} s', { n: left }));
         await sleep(1000);
       }
       if (cancelled) throw new Cancelled();
+      // The pickers show their own hint (with Esc) while the user chooses.
+      p.hide();
     }
-    // The pickers show their own hint (with Esc) while the user chooses.
-    pill.hide();
     removeEventListener('keydown', onKey, true);
     if (msg.timing) timing = msg.timing;
     picking = true;
@@ -248,11 +255,18 @@ async function run(msg: StartCapture): Promise<void> {
     // A zero-size selection or a hidden element: say so rather than produce nothing.
     if (p.kind === 'region' && (p.region.x1 - p.region.x0 < 1 || p.region.y1 - p.region.y0 < 1))
       throw new Error('The selected area is empty, so nothing was captured.');
-    pill.set(tr('Getting the page ready'));
-    pill.show();
+    const isVisibleOnly = p.kind === 'scroll' && p.visibleOnly;
+    const activePill = ensurePill();
+    if (isVisibleOnly) {
+      // Single-screen visible capture finishes in one frame: keep the pill hidden so it never flashes.
+      activePill.hide();
+    } else {
+      activePill.set(tr('Getting the page ready'));
+      activePill.show();
+    }
     addEventListener('keydown', onKey, true);
     addEventListener('pagehide', onHide);
-    unguard = guardInput(pill);
+    unguard = guardInput(activePill);
 
     // Clean (reader) capture: extract article from a DOM clone and mount a reversible ~720 px view.
     let readerRoot: HTMLElement | null = null;
@@ -260,7 +274,7 @@ async function run(msg: StartCapture): Promise<void> {
       const se = document.scrollingElement ?? document.documentElement;
       const savedY = se.scrollTop;
       log.record(() => {
-        se.scrollTop = savedY;
+        if (Math.abs(se.scrollTop - savedY) > 0.5) se.scrollTop = savedY;
       });
       const article = extractArticle(document);
       if (!article) {
@@ -289,10 +303,13 @@ async function run(msg: StartCapture): Promise<void> {
     }
     const startOffset = readerRoot ? 0 : target.offset;
     const t = target;
-    if (!readerRoot) log.record(() => t.scrollTo(startOffset));
+    if (!readerRoot)
+      log.record(() => {
+        if (Math.abs(t.offset - startOffset) > 0.5) t.scrollTo(startOffset);
+      });
     const startHere =
       !readerRoot && msg.startAt === 'here' && p.kind === 'scroll' && !p.visibleOnly && startOffset > 0;
-    warnings.push(...prepare(log, target, !!msg.hideOverlays));
+    warnings.push(...prepare(log, target, !!msg.hideOverlays, isVisibleOnly));
     // Viewers that live in an embedded frame (some document previews) can't be scrolled from
     // here: say so instead of quietly returning one screen.
     if (!readerRoot && p.kind === 'scroll' && !target.el && target.maxScroll <= 2) {
@@ -324,7 +341,7 @@ async function run(msg: StartCapture): Promise<void> {
         tr('{n} wide areas scroll sideways and are clipped in this capture.', { n: clippers }),
       );
     }
-    eagerLoadImages(log);
+    const promotedLazy = eagerLoadImages(log);
     // In the background: only the page itself (the debugger pictures its layout, not the
     // inside of a scroll area), and without the look-ahead pass, which scrolls.
     // A scroll area inside the page is drawn in full for the capture (logged, put back
@@ -359,8 +376,15 @@ async function run(msg: StartCapture): Promise<void> {
         },
       };
     }
-    pill.canPause(true);
-    if (!quietNow && (p.kind === 'region' || !p.visibleOnly)) {
+    activePill.canPause(!isVisibleOnly);
+    const hasLazyContent =
+      promotedLazy ||
+      [...document.images].some(
+        (img) =>
+          !img.complete || img.naturalWidth === 0 || isPlaceholderSrc(img.getAttribute('src')),
+      ) ||
+      !!document.querySelector('[data-src], [data-lazy-src], [data-original], [data-bg]');
+    if (!quietNow && hasLazyContent && (p.kind === 'region' || !p.visibleOnly)) {
       const from = p.kind === 'region' ? p.region.y0 : 0;
       const to = p.kind === 'region' ? p.region.y1 : Infinity;
       const preload = await preloadPass(
@@ -372,7 +396,7 @@ async function run(msg: StartCapture): Promise<void> {
         to,
       );
       if (preload) warnings.push(preload);
-      target.scrollTo(from);
+      if (Math.abs(target.offset - from) > 0.5) target.scrollTo(from);
     }
     // One global wait so slow images requested by the preload pass can finish (CAPTURE §5).
     await waitForImages([...document.images], timing.pageImageWaitMs);
@@ -382,7 +406,7 @@ async function run(msg: StartCapture): Promise<void> {
       msg,
       log,
       warnings,
-      pill,
+      pill: activePill,
       cancelled: () => cancelled,
       stopped: () => stopped,
       waitIfPaused,
@@ -421,11 +445,11 @@ async function run(msg: StartCapture): Promise<void> {
     wake();
     // Whatever happened is said where the user is looking (never fail silently), and stays
     // long enough to read.
-    if (status! === 'error') pill.notice(warnings.at(-1)!.replace(/^Capture failed: /, ''));
-    else if (abandoned) pill.notice(abandoned);
+    if (status! === 'error') ensurePill().notice(warnings.at(-1)!.replace(/^Capture failed: /, ''));
+    else if (abandoned) ensurePill().notice(abandoned);
     else if (status! === 'cancelled')
-      pill.notice('Capture cancelled. Nothing was saved.', 'done', 3500);
-    else pill.remove();
+      ensurePill().notice('Capture cancelled. Nothing was saved.', 'done', 3500);
+    else pillRef.current?.remove();
     const errors = log.restore();
     if (errors.length) warnings.push(`${errors.length} page change(s) could not be undone.`);
     removeEventListener('keydown', onKey, true);
@@ -553,21 +577,24 @@ async function grabFrame(
     ctx.hints.skipTextRuns = true;
     ctx.warnings.push('Page text was too slow to read; the PDF may not be fully searchable.');
   }
-  if (frame.pill === 'top') {
-    ctx.pill.set(tr('Finishing'));
-    ctx.pill.progress(index + 1, index + 1);
-  } else if (frame.estimate && frame.estimate > 1) {
-    ctx.pill.set(
-      tr('Capturing · screen {n} of ~{total}', { n: index + 1, total: frame.estimate }),
-    );
-    ctx.pill.progress(index + 1, frame.estimate);
-  } else {
-    ctx.pill.set(tr('Capturing · screen {n}', { n: index + 1 }));
-    ctx.pill.progress(index + 1, frame.estimate ?? null);
+  const isVisibleOnly = ctx.msg.mode === 'visible';
+  if (!isVisibleOnly) {
+    if (frame.pill === 'top') {
+      ctx.pill.set(tr('Finishing'));
+      ctx.pill.progress(index + 1, index + 1);
+    } else if (frame.estimate && frame.estimate > 1) {
+      ctx.pill.set(
+        tr('Capturing · screen {n} of ~{total}', { n: index + 1, total: frame.estimate }),
+      );
+      ctx.pill.progress(index + 1, frame.estimate);
+    } else {
+      ctx.pill.set(tr('Capturing · screen {n}', { n: index + 1 }));
+      ctx.pill.progress(index + 1, frame.estimate ?? null);
+    }
+    ctx.pill.canStop(index > 0);
+    if (frame.pill === 'hidden') ctx.pill.hide();
+    else ctx.pill.place(frame.pill);
   }
-  ctx.pill.canStop(index > 0);
-  if (frame.pill === 'hidden') ctx.pill.hide();
-  else ctx.pill.place(frame.pill);
   const grab: GrabFrame = {
     type: 'sp:grab',
     sessionId: ctx.msg.sessionId,
@@ -575,6 +602,10 @@ async function grabFrame(
     docY,
     crop,
     viewportWidth: innerWidth,
+    viewportHeight: innerHeight,
+    scrollX,
+    scrollY,
+    dpr: devicePixelRatio,
     hints,
     hintsMs,
   };
@@ -593,7 +624,7 @@ async function grabFrame(
     await frames(2);
     if (document.hidden || Math.abs(target.offset - offset) > 0.5) continue;
     const res = (await chrome.runtime.sendMessage(grab)) as GrabResult;
-    if (frame.pill === 'hidden') ctx.pill.show();
+    if (frame.pill === 'hidden' && !isVisibleOnly) ctx.pill.show();
     if (res.ok) return;
     if (res.error !== TAB_HIDDEN) throw new Error(res.error);
   }
@@ -685,9 +716,26 @@ async function captureQuiet(
     );
     ctx.pill.progress(index + 1, est);
     ctx.pill.canStop(index > 0);
-    // The pill is on the page: it would be pictured where the page is laid out.
-    ctx.pill.hide();
-    await nextPaint(true);
+    const clipX = box.x + scrollX;
+    const clipY = originY() + scrollY + y;
+    const beyondViewport =
+      clipX < scrollX - 0.5 ||
+      clipY < scrollY - 0.5 ||
+      clipX + box.width > scrollX + innerWidth + 0.5 ||
+      clipY + h > scrollY + innerHeight + 0.5;
+    // Fixed elements only paint inside the live viewport band; only hide the pill on the
+    // frame(s) whose clip overlaps the pill itself, so it doesn't blink on every frame.
+    const pillRect = ctx.pill.host.getBoundingClientRect();
+    const overlapsPill =
+      pillRect.height > 0 &&
+      clipY < scrollY + pillRect.bottom + 4 &&
+      clipY + h > scrollY + pillRect.top - 4 &&
+      clipX < scrollX + pillRect.right + 4 &&
+      clipX + box.width > scrollX + pillRect.left - 4;
+    if (overlapsPill) {
+      ctx.pill.hide();
+      await nextPaint(true);
+    }
     const res = (await chrome.runtime.sendMessage({
       type: 'sp:grab',
       sessionId: ctx.msg.sessionId,
@@ -695,12 +743,16 @@ async function captureQuiet(
       docY,
       crop: { x: 0, y: 0, width: box.width, height: h },
       viewportWidth: box.width,
+      viewportHeight: innerHeight,
+      scrollX,
+      scrollY,
       hints,
       hintsMs,
-      clip: { x: box.x + scrollX, y: originY() + scrollY + y, width: box.width, height: h },
+      clip: { x: clipX, y: clipY, width: box.width, height: h },
+      beyondViewport,
       dpr: devicePixelRatio,
     } satisfies GrabFrame)) as GrabResult;
-    ctx.pill.show();
+    if (overlapsPill) ctx.pill.show();
     if (!res.ok) throw new Error(res.error);
     y += h;
   }
@@ -885,7 +937,9 @@ async function captureScroll(
 ): Promise<LoopResult> {
   const initialScrollHeight = target.scrollHeight;
   const box = target.crop;
-  const reserve = pillReserve(ctx.pill, box, box.x, box.x + box.width);
+  const reserve = visibleOnly
+    ? { top: 0, bottom: 0 }
+    : pillReserve(ctx.pill, box, box.x, box.x + box.width);
   // The visible area is a one-screen page that doesn't scroll.
   const start = visibleOnly ? target.offset : 0;
   let covered: number | null = null;
@@ -936,7 +990,7 @@ async function captureScroll(
           estimateScreens(Math.min(end - start, limits.maxHeight), usableStep, index + 1),
         );
     await grabFrame(ctx, target, index, {
-      docY: measured + top,
+      docY: measured + top - start,
       crop: { x: box.x, y: box.y + top, width: box.width, height: bottom - top },
       offset: measured,
       pill: step.pill,
@@ -953,7 +1007,10 @@ async function captureScroll(
     );
   return {
     status: 'complete',
-    size: { width: box.width, height: target.scrollHeight - tracker.total },
+    size: {
+      width: box.width,
+      height: visibleOnly ? box.height : target.scrollHeight - tracker.total,
+    },
   };
 }
 
@@ -1083,39 +1140,47 @@ function pickTarget(): Target {
  * Returns warnings, e.g. for overlays it leaves in place; with `hideOverlays` (the overlay
  * killer) it hides them instead, and says how many.
  */
-function prepare(log: MutationLog, target: Target, hideOverlays = false): string[] {
+function prepare(
+  log: MutationLog,
+  target: Target,
+  hideOverlays = false,
+  visibleOnly = false,
+): string[] {
   let overlays = 0;
   const hide = (el: HTMLElement) => {
     overlays++;
     // display, not visibility: a modal <dialog>'s ::backdrop only goes with the dialog box.
     if (hideOverlays) log.setStyle(el, 'display', 'none');
   };
-  const style = document.createElement('style');
-  style.textContent = FREEZE_CSS;
-  document.documentElement.append(style);
-  log.record(() => style.remove());
-  // The stylesheet only affects animations that start from now on; jump the running ones
-  // (fade-ins, already-started transitions) to their end state. Infinite CSS animations are
-  // finite now (iteration count 1), so finish() works on them; anything else is skipped.
-  for (const a of document.getAnimations()) {
-    try {
-      a.finish();
-    } catch {
-      // Infinite script-driven animations can't be finished.
+  if (!visibleOnly) {
+    const style = document.createElement('style');
+    style.textContent = FREEZE_CSS;
+    document.documentElement.append(style);
+    log.record(() => style.remove());
+    // The stylesheet only affects animations that start from now on; jump the running ones
+    // (fade-ins, already-started transitions) to their end state. Infinite CSS animations are
+    // finite now (iteration count 1), so finish() works on them; anything else is skipped.
+    for (const a of document.getAnimations()) {
+      try {
+        a.finish();
+      } catch {
+        // Infinite script-driven animations can't be finished.
+      }
     }
-  }
 
-  for (const v of document.querySelectorAll('video')) {
-    if (!v.paused) {
-      v.pause();
-      log.record(() => void v.play().catch(() => undefined));
+    for (const v of document.querySelectorAll('video')) {
+      if (!v.paused) {
+        v.pause();
+        log.record(() => void v.play().catch(() => undefined));
+      }
     }
   }
 
   const vpArea = innerWidth * innerHeight;
   for (const el of document.querySelectorAll<HTMLElement>('body *')) {
     const cs = getComputedStyle(el);
-    if (cs.backgroundAttachment === 'fixed') log.setStyle(el, 'background-attachment', 'scroll');
+    if (!visibleOnly && cs.backgroundAttachment === 'fixed')
+      log.setStyle(el, 'background-attachment', 'scroll');
     if (cs.position !== 'fixed' && cs.position !== 'sticky') continue;
     if (target.el && (el === target.el || el.contains(target.el))) continue;
     const r = el.getBoundingClientRect();
@@ -1124,15 +1189,19 @@ function prepare(log: MutationLog, target: Target, hideOverlays = false): string
       continue;
     }
     if (cs.position === 'sticky') {
-      log.setStyle(el, 'position', 'relative');
-      for (const side of ['top', 'right', 'bottom', 'left']) log.setStyle(el, side, 'auto');
+      // A visible-area capture takes one screen: keep sticky headers where they are so the
+      // page doesn't visibly flinch and the screenshot matches what is on screen.
+      if (!visibleOnly) {
+        log.setStyle(el, 'position', 'relative');
+        for (const side of ['top', 'right', 'bottom', 'left']) log.setStyle(el, side, 'auto');
+      }
     } else if (isMidViewportOverlay(r, cs)) {
       // Modals and pop-ups are content the user may want; leave them, but say so (CAPTURE §4).
       hide(el);
     } else if (r.top >= innerHeight / 2) {
-      // Bottom-anchored bars (cookie notices, chat bubbles) are hidden in every frame.
-      log.setStyle(el, 'visibility', 'hidden');
-    } else {
+      // Bottom-anchored bars (cookie notices, chat bubbles) are hidden in multi-frame captures.
+      if (!visibleOnly) log.setStyle(el, 'visibility', 'hidden');
+    } else if (!visibleOnly) {
       el.dataset.spFixedTop = '1';
       log.record(() => delete el.dataset.spFixedTop);
     }
@@ -1173,8 +1242,10 @@ function isMidViewportOverlay(r: DOMRect, cs: CSSStyleDeclaration): boolean {
  * CAPTURE §5: lazy images load eagerly; `data-src` style URLs are copied in only when the
  * current `src` is empty or a placeholder.
  */
-function eagerLoadImages(log: MutationLog): void {
+function eagerLoadImages(log: MutationLog): boolean {
+  let promoted = false;
   const setAttr = (el: Element, name: string, value: string) => {
+    promoted = true;
     const old = el.getAttribute(name);
     log.record(() => (old === null ? el.removeAttribute(name) : el.setAttribute(name, old)));
     el.setAttribute(name, value);
@@ -1191,6 +1262,7 @@ function eagerLoadImages(log: MutationLog): void {
     const real = LAZY_SRCSET_ATTRS.map((a) => el.getAttribute(a)).find((v) => v);
     if (real) setAttr(el, 'srcset', real);
   }
+  return promoted;
 }
 
 /**
@@ -1216,7 +1288,7 @@ async function preloadPass(
     if (performance.now() - started > 60_000) {
       return 'Preloading stopped after 60 s; images further down may be missing.';
     }
-    target.scrollTo(y);
+    if (Math.abs(target.offset - y) > 0.5) target.scrollTo(y);
     await sleep(120);
   }
 }

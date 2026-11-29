@@ -121,7 +121,7 @@ test('tall image: forced cut with overlap and a warning', async ({ context, serv
     return { y0: r.top + scrollY, y1: r.bottom + scrollY };
   });
   const forced = slices.filter((s) => s.breakKind === 'forced');
-  expect(forced.length).toBeGreaterThanOrEqual(2);
+  expect(forced.length).toBeGreaterThanOrEqual(1);
   for (const s of forced) expect(s.y1 > img.y0 && s.y1 < img.y1).toBe(true);
   expect(slices.some((s) => s.overlapTop > 0)).toBe(true);
   expect(warnings.some((w) => /an element taller than one page was split/.test(w))).toBe(true);
@@ -129,7 +129,7 @@ test('tall image: forced cut with overlap and a warning', async ({ context, serv
   for (const s of slices.slice(0, -1)) {
     expect(lines.filter(([a, b]) => s.y1 > a + 0.5 && s.y1 < b - 0.5)).toEqual([]);
   }
-  await renderPages(await pdfOf(studio), 'tall-image', [1, 2, 3]);
+  await renderPages(await pdfOf(studio), 'tall-image', [1, 2]);
 });
 
 test('sticky header and inner scroller go through the Studio to a PDF', async ({
@@ -146,26 +146,23 @@ test('sticky header and inner scroller go through the Studio to a PDF', async ({
   }
 });
 
-test('wide margins: a 700 px column in a 1920 px page is cropped and stays readable', async ({
+test('wide margins: everything captured by default; Auto crops a 700 px column in a 1920 px page', async ({
   context,
   serviceWorker,
 }) => {
-  const { studio, warnings } = await captureToStudio(
+  const { studio } = await captureToStudio(
     context,
     serviceWorker,
     'wide-margins.html',
     1920,
   );
-  const crop = await studio.evaluate(() =>
+  // Default preview & save mode keeps everything captured (no automatic side crop).
+  const initial = await studio.evaluate(() =>
     (window as unknown as { __spStudio: StudioHook }).__spStudio.crop(),
   );
-  expect(crop.cropped).toBe(true);
-  expect(crop.x1 - crop.x0).toBeLessThan(760);
-  expect(crop.x0).toBeGreaterThan(580);
-  expect(warnings.filter((w) => w.startsWith('Text will be small'))).toEqual([]);
-  // With cropping off, the same page prints too small, and the Studio says so.
-  await studio.getByRole('button', { name: 'More options' }).click();
-  await studio.getByRole('combobox', { name: 'Crop sides' }).selectOption('off');
+  expect(initial.cropped).toBe(false);
+  expect(initial.x0).toBe(0);
+  expect(initial.x1).toBeGreaterThanOrEqual(1900);
   await expect
     .poll(() =>
       studio.evaluate(() =>
@@ -173,5 +170,21 @@ test('wide margins: a 700 px column in a 1920 px page is cropped and stays reada
       ),
     )
     .toContainEqual(expect.stringMatching(/^Text will be small \(≈\d\.\d pt\)/));
+
+  // Turning Crop sides to Auto trims the wide empty side margins so text stays readable.
+  await studio.getByRole('button', { name: 'More options' }).click();
   await studio.getByRole('combobox', { name: 'Crop sides' }).selectOption('auto');
+  await expect
+    .poll(() =>
+      studio.evaluate(() =>
+        (window as unknown as { __spStudio: StudioHook }).__spStudio.crop(),
+      ),
+    )
+    .toMatchObject({ cropped: true });
+  const cropped = await studio.evaluate(() =>
+    (window as unknown as { __spStudio: StudioHook }).__spStudio.crop(),
+  );
+  expect(cropped.x1 - cropped.x0).toBeLessThan(760);
+  expect(cropped.x0).toBeGreaterThan(580);
+  await studio.getByRole('combobox', { name: 'Crop sides' }).selectOption('off');
 });

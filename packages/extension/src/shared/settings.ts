@@ -229,7 +229,7 @@ export function bandHeight(band: BandTemplate): number {
 
 export const DEFAULT_SETTINGS: Settings = {
   page: DEFAULT_PAGE_SETTINGS,
-  crop: 'auto',
+  crop: 'off',
   breakStyle: 0.5,
   filenameTemplate: DEFAULT_FILENAME_TEMPLATE,
   afterCapture: 'studio',
@@ -247,9 +247,19 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 const KEY = 'settings';
+const CROP_DEFAULT_V2 = 'cropDefaultV2';
 
 export async function loadSettings(): Promise<Settings> {
-  return normalizeSettings((await chrome.storage.local.get(KEY))[KEY]);
+  const bag = await chrome.storage.local.get([KEY, CROP_DEFAULT_V2]);
+  const raw = bag[KEY];
+  if (!bag[CROP_DEFAULT_V2]) {
+    // One-time migration: the old default was crop: 'auto'; reset stored copies to 'off'
+    // ("everything captured") once so upgrading users get the new default too.
+    const next = normalizeSettings(isObject(raw) ? { ...raw, crop: 'off' } : raw);
+    await chrome.storage.local.set({ [KEY]: next, [CROP_DEFAULT_V2]: true }).catch(() => undefined);
+    return next;
+  }
+  return normalizeSettings(raw);
 }
 
 /**
@@ -285,7 +295,7 @@ export function normalizeSettings(stored: unknown): Settings {
           ? (page.scale as PageSettings['scale'])
           : d.page.scale,
     },
-    crop: o.crop === 'off' ? 'off' : 'auto',
+    crop: o.crop === 'auto' ? 'auto' : 'off',
     breakStyle: num(o.breakStyle) ? Math.max(0, Math.min(1, o.breakStyle)) : d.breakStyle,
     filenameTemplate:
       typeof o.filenameTemplate === 'string' ? o.filenameTemplate : d.filenameTemplate,
