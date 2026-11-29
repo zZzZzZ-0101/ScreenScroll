@@ -761,4 +761,16 @@ export const ZH_CN: Record<string, string> = {
   'First page only': '仅第一页',
   'These pages:': '指定页面：',
   'Shown in Pages and in the saved PDF.': '会显示在「页面」视图和导出的 PDF 中。',
+
+  // Shortcuts dialog & Crop sides setting
+  'Off keeps the full captured width (everything captured). Auto trims wide empty side margins.':
+    '关闭：保留截取的完整宽度（全部内容）。自动：裁掉两侧宽空白。',
+  General: '通用',
+  'Previous or next page': '上一页或下一页',
+  'Zoom in, out, fit': '放大、缩小、适合页面',
+  'Remove the selected mark': '删除选中的标注',
+  Deselect: '取消选中',
+  'Keyboard shortcuts (?)': '快捷键 (?)',
+  'Starting a capture: Alt+Shift+P (full page), V (visible), S (selection), E (element); change them in the browser’s extension shortcuts.':
+    '开始截图：Alt+Shift+P（整页）、V（可见区域）、S（选区）、E（元素）；可在浏览器的扩展快捷键中修改。',
 };

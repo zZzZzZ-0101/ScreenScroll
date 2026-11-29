@@ -31,6 +31,7 @@ import {
   ChevronUp,
   FileText,
   Info,
+  Keyboard,
   Monitor,
   Moon,
   PenLine,
@@ -84,6 +85,7 @@ import { useTheme } from '@/shared/theme';
 import type { Theme } from '@/shared/settings';
 import { BreaksPanel, PageMarkPanel, PagesPanel } from './components/Panel';
 import { DetailsPanel } from './components/DetailsPanel';
+import { Shortcuts } from './components/Shortcuts';
 import { buildDetails } from '@/studio/engine/details';
 import { DEFAULT_ENGINE, pagesNeedingOcr } from '@screenscroll/core/ocr';
 import { downloadModel, readImage, setE2eModelBase } from '@/ocr/client';
@@ -664,6 +666,7 @@ export function App() {
     }
   }, []);
   const [showDetails, setShowDetails] = useState(() => readPref('sp.details', false));
+  const [showShortcuts, setShowShortcuts] = useState(false);
   useEffect(() => writePref('sp.details', showDetails), [showDetails]);
   const details = useMemo(
     () =>
@@ -1121,6 +1124,8 @@ export function App() {
         );
       } else if (!mod && !e.altKey && key === 'i') {
         setShowDetails((v) => !v);
+      } else if (!mod && !e.altKey && e.key === '?') {
+        setShowShortcuts((v) => !v);
       } else if (!mod && (e.key === '+' || e.key === '=')) {
         changeZoom(stepZoom(effective, 1));
       } else if (!mod && e.key === '-') {
@@ -1513,6 +1518,16 @@ export function App() {
           >
             <Info aria-hidden size={17} />
           </button>
+          <button
+            type="button"
+            aria-label={t('Keyboard shortcuts')}
+            aria-pressed={showShortcuts}
+            title={t('Keyboard shortcuts (?)')}
+            onClick={() => setShowShortcuts((v) => !v)}
+            className={`rounded-md p-1.5 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-accent dark:hover:bg-neutral-800 ${showShortcuts ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-600 dark:text-neutral-300'}`}
+          >
+            <Keyboard aria-hidden size={17} />
+          </button>
           <ThemeButton theme={theme} onTheme={setTheme} />
           <SaveMenu
             disabled={!!busy || !result.ok}
@@ -1741,6 +1756,7 @@ export function App() {
           {busy ?? (seamBusy ? t('Updating seam alignment…') : toast)}
         </div>
       )}
+      {showShortcuts && <Shortcuts onClose={() => setShowShortcuts(false)} />}
     </div>
   );
 }

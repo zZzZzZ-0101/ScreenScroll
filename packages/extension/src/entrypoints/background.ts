@@ -153,9 +153,11 @@ export default defineBackground(() => {
       await restoreWindow(id);
       await stopSharp(id);
       await stopQuiet(id);
+      await clearCapturing(tab.id);
       known.delete(id);
       windowOf.delete(id);
       silent.delete(id);
+      await deleteCapture(id).catch(() => undefined);
       throw e;
     }
     return id;
@@ -256,9 +258,40 @@ export default defineBackground(() => {
   }
 
   /**
+   * Waits for Chrome's "started debugging this browser" infobar to finish sliding in so
+   * `innerHeight` is stable before capture.js measures the viewport and starts grabbing.
+   */
+  async function waitForStableViewport(tabId: number): Promise<void> {
+    const readHeight = async (): Promise<number | null> => {
+      try {
+        const [r] = await chrome.scripting.executeScript({
+          target: { tabId },
+          func: () => innerHeight,
+        });
+        return typeof r?.result === 'number' ? r.result : null;
+      } catch {
+        return null;
+      }
+    };
+    let prev = await readHeight();
+    let stable = 0;
+    const deadline = Date.now() + 700;
+    while (Date.now() < deadline && stable < 2) {
+      await new Promise((r) => setTimeout(r, 80));
+      const next = await readHeight();
+      if (next !== null && next === prev) stable++;
+      else {
+        prev = next;
+        stable = 0;
+      }
+    }
+  }
+
+  /**
    * Renders the tab at `scale` device pixels per CSS px (layout unchanged) through the
-   * debugger. Returns a warning when that isn't possible; the capture then uses the screen's
-   * own resolution.
+   * debugger. Using `Emulation.setDeviceMetricsOverride` + `Page.captureScreenshot({ format: 'png' })`
+   * without `clip` triggers zero viewport resize events in Chromium. Returns a warning when
+   * that isn't possible; the capture then uses the screen's own resolution.
    */
   async function startSharp(
     sessionId: string,
@@ -277,6 +310,7 @@ export default defineBackground(() => {
         deviceScaleFactor: scale,
         mobile: false,
       });
+      await waitForStableViewport(tabId);
       sharp.set(sessionId, { tabId, scale, failed: false });
       return null;
     } catch (e) {
@@ -314,7 +348,7 @@ export default defineBackground(() => {
   /**
    * When a background capture falls back to on-screen scrolling (for example, an inner scroll
    * area that could not be expanded), detach the quiet debugger session and engage Sharp
-   * capture if 2×/3× Sharpness was requested.
+   * capture if 2×/3× was requested.
    */
   async function quietFallback(sessionId: string): Promise<{ warning?: string }> {
     await hydrate(sessionId);
@@ -349,12 +383,28 @@ export default defineBackground(() => {
     const q = quietTabs.get(msg.sessionId);
     if (!q || !hasDebugger())
       return { ok: false, error: 'Background capture is not running for this tab.' };
+    // Passing `clip` to Page.captureScreenshot triggers a Blink resize pass; when the clip
+    // equals the live viewport at 1× scale, capture the surface directly with zero resize.
+    const exactViewport =
+      msg.beyondViewport === false &&
+      q.scale === 1 &&
+      msg.viewportHeight !== undefined &&
+      Math.abs(msg.clip.x - (msg.scrollX ?? 0)) < 0.5 &&
+      Math.abs(msg.clip.y - (msg.scrollY ?? 0)) < 0.5 &&
+      Math.abs(msg.clip.width - msg.viewportWidth) < 0.5 &&
+      Math.abs(msg.clip.height - msg.viewportHeight) < 0.5;
     const shot = () =>
-      chrome.debugger.sendCommand({ tabId: q.tabId }, 'Page.captureScreenshot', {
-        format: 'png',
-        captureBeyondViewport: true,
-        clip: { ...msg.clip, scale: (msg.dpr ?? 1) * q.scale },
-      }) as Promise<{ data: string }>;
+      chrome.debugger.sendCommand(
+        { tabId: q.tabId },
+        'Page.captureScreenshot',
+        exactViewport
+          ? { format: 'png' }
+          : {
+              format: 'png',
+              captureBeyondViewport: true,
+              clip: { ...msg.clip, scale: (msg.dpr ?? 1) * q.scale },
+            },
+      ) as Promise<{ data: string }>;
     try {
       const r = await shot().catch(async (err: unknown) => {
         if (!/not attached/i.test(String(err))) throw err;
@@ -822,20 +872,45 @@ export default defineBackground(() => {
     return null;
   }
 
-  // A tab closed mid-capture can't report back: put a narrowed window back here.
+  // A tab closed mid-capture can't report back: put a narrowed window back here, end the
+  // capture with what it has (kept in Saved captures, marked incomplete), and let a batch
+  // waiting on it move on rather than wait out its 10 minutes.
   chrome.tabs.onRemoved.addListener((tabId) => {
     void (async () => {
-      const all = await (await db()).getAll('sessions');
-      for (const s of all) {
+      const d = await db();
+      for (const s of await d.getAll('sessions')) {
         if (s.tabId !== tabId) continue;
         if (s.window) await restoreWindow(s.id);
-        if (s.run?.sharpScale || s.run?.quietScale) {
-          await stopSharp(s.id);
-          await stopQuiet(s.id);
-        }
+        if (s.status !== 'capturing') continue;
+        await stopSharp(s.id, s.run?.sharpScale ? s.tabId : undefined);
+        await stopQuiet(s.id, s.run?.quietScale ? s.tabId : undefined);
         known.delete(s.id);
         windowOf.delete(s.id);
         silent.delete(s.id);
+        const warning = 'The tab was closed during the capture; this is what was captured.';
+        const fresh = await d.get('sessions', s.id);
+        if (fresh) {
+          const frames = await d.getAllFromIndex('frames', 'bySession', s.id);
+          await d.put('sessions', {
+            ...fresh,
+            status: 'error',
+            frameCount: frames.length,
+            ...summarizeFrames(frames, fresh.ocrRuns),
+            warnings: [...fresh.warnings, warning],
+            run: undefined,
+          });
+        }
+        const done: CaptureDone = {
+          type: 'sp:done',
+          sessionId: s.id,
+          status: 'error',
+          docWidth: s.docWidth,
+          docHeight: s.docHeight,
+          warnings: [warning],
+        };
+        if (__SP_E2E__) finished.set(s.id, done);
+        waiters.get(s.id)?.(done);
+        waiters.delete(s.id);
       }
     })();
   });

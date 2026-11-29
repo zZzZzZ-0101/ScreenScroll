@@ -47,6 +47,7 @@ test('Studio UI: pages view, long strip with break editing, export panel', async
   await studio.getByRole('button', { name: 'Reset breaks' }).click();
   await expect(breaks).toHaveCount(before);
   const handle = breaks.nth(1);
+  await handle.scrollIntoViewIfNeeded();
   const hb = (await handle.boundingBox())!;
   await studio.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2);
   await studio.mouse.down();

@@ -630,3 +630,63 @@ test('scrolling during a capture is held off and answered on the pill', async ({
       result.frames[i - 1]!.docY + result.frames[i - 1]!.crop.height,
     );
 });
+
+test('visible-area capture while scrolled keeps docY at 0 with zero page flinch', async ({
+  context,
+  serviceWorker,
+}) => {
+  const page = await context.newPage();
+  await page.goto(`${FIXTURES}/sticky-header.html`);
+  await page.bringToFront();
+  await page.evaluate(() => {
+    window.scrollTo(0, 400);
+    const w = window as unknown as {
+      __stickyFlashes: number;
+      __pillVisible: number;
+      __stop: boolean;
+    };
+    w.__stickyFlashes = 0;
+    w.__pillVisible = 0;
+    w.__stop = false;
+    const tick = () => {
+      const hdr = document.querySelector('header, .sticky');
+      if (hdr && getComputedStyle(hdr).position === 'relative') w.__stickyFlashes++;
+      const pill = document.querySelector('[data-screenscroll]');
+      if (pill && getComputedStyle(pill).visibility === 'visible') w.__pillVisible++;
+      if (!w.__stop) requestAnimationFrame(tick);
+    };
+    tick();
+  });
+  const result = (await serviceWorker.evaluate(async (url) => {
+    const [tab] = await chrome.tabs.query({ active: true, url });
+    const hook = (
+      globalThis as unknown as {
+        __spTest: { capture(id: number, mode?: string): Promise<unknown> };
+      }
+    ).__spTest;
+    return hook.capture(tab!.id!, 'visible');
+  }, `${FIXTURES}/sticky-header.html`)) as CaptureResult;
+
+  const metrics = await page.evaluate(() => {
+    const w = window as unknown as {
+      __stickyFlashes: number;
+      __pillVisible: number;
+      __stop: boolean;
+    };
+    w.__stop = true;
+    return {
+      stickyFlashes: w.__stickyFlashes,
+      pillVisible: w.__pillVisible,
+      scrollY: window.scrollY,
+      innerHeight: window.innerHeight,
+    };
+  });
+
+  expect(result.done.status).toBe('complete');
+  expect(result.frames).toHaveLength(1);
+  expect(result.frames[0]!.docY).toBe(0);
+  expect(result.done.docHeight).toBe(metrics.innerHeight);
+  expect(metrics.stickyFlashes).toBe(0);
+  expect(metrics.pillVisible).toBe(0);
+  expect(metrics.scrollY).toBe(400);
+});
