@@ -31,6 +31,8 @@ export function SaveMenu(p: {
   onCopy: () => void;
   onCopyText: () => void;
   onPrint: () => void;
+  /** The main button, when it isn't Save PDF (the Original view saves the image as taken). */
+  primary?: { label: string; title: string; onClick: () => void };
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -58,13 +60,13 @@ export function SaveMenu(p: {
     <div ref={root} className="relative flex">
       <button
         type="button"
-        onClick={() => p.onExport('pdf')}
+        onClick={() => (p.primary ? p.primary.onClick() : p.onExport('pdf'))}
         disabled={p.disabled}
-        title={t('Save PDF (Ctrl+S)')}
+        title={p.primary?.title ?? t('Save PDF (Ctrl+S)')}
         className="flex items-center gap-1.5 rounded-l-md bg-accent px-3 py-1.5 font-medium text-white hover:bg-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
       >
         <Download aria-hidden size={15} />
-        {t('Save PDF')}
+        {p.primary?.label ?? t('Save PDF')}
       </button>
       <button
         type="button"

@@ -110,12 +110,12 @@ test('Studio: "Hide pop-ups and capture again" opens a capture without the pop-u
   });
   await run(context, serviceWorker, 'modal.html', false);
   const studio = await first;
-  await studio.getByRole('button', { name: /1 note/ }).click();
+  await studio.getByRole('button', { name: /^\d+ notes?$/ }).click();
   const second = context.waitForEvent('page', {
     predicate: (p) => p.url().includes('/studio.html') && p !== studio,
   });
   await studio.getByRole('button', { name: 'Hide pop-ups and capture again' }).click();
   const again = await second;
-  await again.getByRole('button', { name: /1 note/ }).click();
+  await again.getByRole('button', { name: /^\d+ notes?$/ }).click();
   await expect(again.getByTestId('warnings')).toContainText('2 pop-up layers were hidden');
 });

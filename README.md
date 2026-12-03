@@ -30,11 +30,12 @@ pnpm dist     # builds and refreshes extension/
 ## Use it
 
 1. **Click the ScreenScroll icon.** The panel opens: **Capture full page**, or pick another way: Visible, **Area** (box with handles and a toolbar: box, arrow, text, mosaic, copy, PDF), **Line to line** (click a first line, scroll, click a last line), Element, or a scrolling Panel. Timer, paper and "after capture" are there too. While it captures, a bar at the bottom always shows how to stop: **Esc** or Cancel keeps nothing, **Stop here** keeps what was captured.
-2. **The Studio opens** with the pages as they will be saved. Adjust only if you want to:
-   - **Pages**: paper and orientation (everything else is under _More options_).
-   - **Breaks**: drag, add or remove page breaks.
-   - **Mark up**: crop, text, boxes, arrows, numbers, mosaic and blur; filters (Original, Enhanced, Sharper text, Greyscale, Black & white, Ink saver), page labels (date, page number…) and a watermark on every page or chosen pages.
-3. **Save PDF.** The arrow next to it has the other outputs (images, one long page, copy, print).
+2. **The Studio opens on your capture exactly as taken**, like any screenshot tool: one long picture, nothing cropped, split or changed. **Save image** (Ctrl+S) or **Copy image** keeps it as it is. Everything else is a layer you open on purpose:
+   - **Mark up**: arrows, boxes, text, numbers, mosaic and blur, crop; find and hide personal details.
+   - **PDF → Pages**: paper and orientation, how the breaks are chosen, the suggestions ScreenScroll noticed (document pages, small text, pages without text), folded to one line each; **Page look** (filter, header and footer, watermark) and **More options** below.
+   - **PDF → Breaks**: drag, add or remove each page break.
+   The capture as taken never changes: **Original** always shows it. Settings → "The Studio opens on" can open on Pages instead.
+3. **Save PDF** (from the PDF layer). The arrow next to it has the other outputs (images, one long page, text, copy, print).
 
 **Saved captures** (in the panel) lists what is kept on this computer, with sizes: reopen, delete one, several or all for good, or auto-delete after some days. Keys: Alt+Shift+P / V / S / E (full page / visible / selection / element).
 

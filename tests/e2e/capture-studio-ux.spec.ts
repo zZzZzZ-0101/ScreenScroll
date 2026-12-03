@@ -149,9 +149,9 @@ baseTest(
       await expect(popupRadio('Scrolling', 'In background')).toBeChecked();
       await popupRadio('Sharpness', '2×').click();
       await expect(popupRadio('Sharpness', '2×')).toBeChecked();
-      await expect(
-        popup.getByRole('alert').filter({ hasText: /permission|failed/i }),
-      ).toHaveCount(0);
+      await expect(popup.getByRole('alert').filter({ hasText: /permission|failed/i })).toHaveCount(
+        0,
+      );
 
       await expect
         .poll(() =>
@@ -172,9 +172,9 @@ baseTest(
       await expect(popupRadio('Scrolling', 'On screen')).toBeChecked();
       await popupRadio('Sharpness', '1×').click();
       await expect(popupRadio('Sharpness', '1×')).toBeChecked();
-      await expect(
-        popup.getByRole('alert').filter({ hasText: /permission|failed/i }),
-      ).toHaveCount(0);
+      await expect(popup.getByRole('alert').filter({ hasText: /permission|failed/i })).toHaveCount(
+        0,
+      );
       await expect
         .poll(() =>
           sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings?.capture),

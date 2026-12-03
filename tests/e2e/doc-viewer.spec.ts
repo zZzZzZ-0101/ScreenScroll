@@ -70,7 +70,8 @@ test('a document viewer: one PDF page per document page, cropped to the page', a
   await studio.screenshot({ path: 'e2e-artifacts/doc-viewer-studio.png' });
 
   // Diagnostics: Details shows what page detection read, and copies it as a test case.
-  await studio.getByRole('button', { name: 'Details' }).click();
+  await studio.getByRole('button', { name: 'More', exact: true }).click();
+  await studio.getByRole('menuitemcheckbox', { name: /Details/ }).click();
   const details = studio.getByRole('complementary', { name: 'Details' });
   await expect(details.getByText('Document pages', { exact: true })).toBeVisible();
   await expect(details.getByText('Viewer background')).toBeVisible();
@@ -93,7 +94,8 @@ test('a document viewer: one PDF page per document page, cropped to the page', a
   await studio.getByRole('button', { name: 'Save PDF' }).click();
   const bytes = new Uint8Array(readFileSync(await (await dl).path()));
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const pdf = await pdfjs.getDocument({ data: bytes.slice(), standardFontDataUrl: STANDARD_FONTS }).promise;
+  const pdf = await pdfjs.getDocument({ data: bytes.slice(), standardFontDataUrl: STANDARD_FONTS })
+    .promise;
   expect(pdf.numPages).toBe(6);
   for (let i = 1; i <= 6; i++) {
     const text = (await (await pdf.getPage(i)).getTextContent()).items

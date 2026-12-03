@@ -9,9 +9,10 @@
 <body>
 <div id="rows"></div>
 <script>
-  // Like a timeline that loads more above as you read: the second time the page is scrolled
-  // past 1200 px (the first pass is the capture's look-ahead for lazy images), 137 px
-  // appear at the top. Chrome's scroll anchoring then moves the scroll position.
+  // Like a timeline that loads more above as you read: the first time the page is scrolled
+  // past 1200 px, 137 px appear at the top, and Chrome's scroll anchoring moves the scroll
+  // position. The page has no lazy images, so the capture makes no look-ahead pass first
+  // (since 2026-11-29): this first pass is the capture's own.
   document.getElementById('rows').innerHTML = Array.from(
     { length: 150 },
     (_, i) => `<div class="row">Row ${i}</div>`,
@@ -26,7 +27,7 @@
     }
     if (below) passes++;
     below = false;
-    if (done || passes < 2) return;
+    if (done || passes < 1) return;
     done = true;
     const late = document.createElement('div');
     late.id = 'late';
