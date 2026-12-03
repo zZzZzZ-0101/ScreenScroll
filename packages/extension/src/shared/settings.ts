@@ -49,6 +49,8 @@ export interface Settings {
   filenameTemplate: string;
   /** UI §1: what happens after a capture. */
   afterCapture: 'studio' | 'pdf';
+  /** What the Studio shows first: the capture as taken (like any screenshot tool), or pages. */
+  studioStart: 'original' | 'pages';
   /** UI §3 Export tab: PDF options (PDF_OUTPUT §2–5). */
   pdf: PdfSettings;
   /** Saved captures older than this many days are deleted; 0 keeps them until deleted. */
@@ -233,6 +235,7 @@ export const DEFAULT_SETTINGS: Settings = {
   breakStyle: 0.5,
   filenameTemplate: DEFAULT_FILENAME_TEMPLATE,
   afterCapture: 'studio',
+  studioStart: 'original',
   pdf: DEFAULT_PDF_SETTINGS,
   keepDays: 0,
   autoSheets: false,
@@ -300,6 +303,7 @@ export function normalizeSettings(stored: unknown): Settings {
     filenameTemplate:
       typeof o.filenameTemplate === 'string' ? o.filenameTemplate : d.filenameTemplate,
     afterCapture: o.afterCapture === 'pdf' ? 'pdf' : 'studio',
+    studioStart: o.studioStart === 'pages' ? 'pages' : 'original',
     // A new key on purpose: the old automatic default (followSheets) is not carried over.
     autoSheets: o.autoSheets === true,
     sheetHints: o.sheetHints !== false,

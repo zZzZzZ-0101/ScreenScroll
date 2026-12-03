@@ -5,6 +5,7 @@ import { expect, test, FIXTURES } from './fixtures';
 
 /** The UI for review (TESTING §3): every screen in a realistic state, plus one overview. */
 const OUT = 'docs/screenshots';
+test.use({ studioStart: 'original', suggestionsOpen: false });
 
 test('UI screenshots and overview', async ({ context, serviceWorker }) => {
   test.setTimeout(180_000);
@@ -35,18 +36,22 @@ test('UI screenshots and overview', async ({ context, serviceWorker }) => {
     null,
     { timeout: 60_000 },
   );
+  await studio.waitForTimeout(800);
+  await shoot(studio, 'studio-original', '1 · Opens on the capture as taken');
+
+  await studio.getByRole('tab', { name: 'Pages' }).click();
   await expect(studio.getByTestId('estimate')).toHaveText(/about/, { timeout: 20_000 });
   await studio.waitForTimeout(600);
-  await shoot(studio, 'studio-pages', '1 · Pages: what will be saved');
+  await shoot(studio, 'studio-pages', '2 · PDF → Pages: paper, breaks, suggestions');
 
   await studio.getByRole('button', { name: 'More ways to save' }).click();
-  await shoot(studio, 'studio-save-menu', '2 · Save PDF, or anything else');
+  await shoot(studio, 'studio-save-menu', '3 · Save PDF, or anything else');
   await studio.keyboard.press('Escape');
 
   await studio.getByRole('tab', { name: 'Breaks' }).click();
   await studio.getByTestId('break').nth(1).hover();
   await studio.waitForTimeout(400);
-  await shoot(studio, 'studio-breaks', '3 · Breaks: drag, add, remove');
+  await shoot(studio, 'studio-breaks', '4 · PDF → Breaks: drag, add, remove');
 
   await studio.getByRole('tab', { name: 'Mark up' }).click();
   const b = (await studio.getByTestId('annotate-body').boundingBox())!;
@@ -70,17 +75,17 @@ test('UI screenshots and overview', async ({ context, serviceWorker }) => {
   await drag(250, 100, 700, 130);
   await studio.keyboard.press('v');
   await studio.waitForTimeout(600);
-  await shoot(studio, 'studio-markup', '4 · Mark up: one row of tools');
+  await shoot(studio, 'studio-markup', '5 · Mark up: marks and private details');
 
   await studio.getByRole('tab', { name: 'Pages' }).click();
-  await studio.getByRole('button', { name: 'More options' }).click();
+  await studio.getByRole('button', { name: /Page look/ }).click();
   await studio.waitForTimeout(600);
-  await shoot(studio, 'studio-more-options', '5 · Everything else, folded away');
+  await shoot(studio, 'studio-more-options', '6 · PDF → Page look, folded until asked for');
 
   await studio.emulateMedia({ colorScheme: 'dark' });
-  await studio.getByRole('button', { name: 'More options' }).click();
+  await studio.getByRole('button', { name: /Page look/ }).click();
   await studio.waitForTimeout(300);
-  await shoot(studio, 'studio-dark', '6 · Dark mode');
+  await shoot(studio, 'studio-dark', '7 · Dark mode');
 
   // Overview: popup at its own size next to the Studio screens, scaled down.
   const W = 640;

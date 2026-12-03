@@ -2,6 +2,9 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Worker } from '@playwright/test';
 import { expect, test, FIXTURES } from './fixtures';
 
+// The settings page as a new user sees it: every setting at its default.
+test.use({ studioStart: 'original' });
+
 type Hook = {
   start(tabId: number, mode: string, opts?: object): Promise<string>;
   wait(id: string): Promise<{

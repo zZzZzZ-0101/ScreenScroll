@@ -36,7 +36,6 @@ import {
   type Presets,
   type Settings,
 } from '@/shared/settings';
-import { ThemeSwitch } from '@/shared/ThemeSwitch';
 import type { SeamInfo } from '@/studio/engine/analysis';
 import type { Edits } from '../App';
 import { t, t as tr } from '@/shared/i18n';
@@ -63,6 +62,8 @@ interface PagesProps {
   /** Estimated PDF size in bytes, or null while it is computed. */
   estimate: number | null;
   ocr: OcrCardProps;
+  /** Opens Breaks, where each break can be moved, added or removed. */
+  onBreaks?: () => void;
 }
 
 export interface OcrCardProps {
@@ -232,7 +233,10 @@ function SheetsCard(props: SheetsCardProps) {
   // so it isn't listed twice.
   const autoReading = p.detected ? p.readings.find((r) => !r.grid) : confidentReading(p.readings);
   const auto = p.detected ? t('found from the gaps') : autoReading ? t(autoReading.label) : null;
-  const others = p.readings.filter((r) => r.grid);
+  // Readings under 5 % say nothing; one stays listed while it is the one chosen.
+  const others = p.readings.filter(
+    (r) => r.grid && (r.probability >= 0.05 || sameGrid(r.grid, p.grid)),
+  );
   // Pages set by hand stay one click away after choosing something else.
   const handGrid = p.grid && !p.readings.some((r) => sameGrid(r.grid, p.grid)) ? p.grid : null;
   const fromAuto = (): SheetGrid | null =>
@@ -562,12 +566,16 @@ function TextSizeCard(p: {
   contentWidth: number;
   settings: Settings;
   onSettings: (patch: Partial<Settings>) => void;
+  /** Kept by the panel: the card moves between Suggestions and Paper as the size changes,
+   * and the fix it applied must stay undoable after the move. */
+  undo: Partial<Settings> | null;
+  setUndo: (u: Partial<Settings> | null) => void;
 }) {
   const page = p.settings.page;
   const size = printedTextSize(p.fontPx, page, p.contentWidth);
   const pt = (n: number) => `${n.toFixed(1)} pt`;
   // A fix offered here can be taken back here, even after the card has shrunk to one line.
-  const [undo, setUndo] = useState<Partial<Settings> | null>(null);
+  const { undo, setUndo } = p;
   const apply = (patch: Partial<Settings>, before: Partial<Settings>) => {
     setUndo(before);
     p.onSettings(patch);
@@ -662,6 +670,8 @@ export function PagesPanel(p: PagesProps) {
   const paperId = typeof page.paper === 'string' ? page.paper : 'custom';
   const margin = page.marginsMm.top;
   const [more, setMore] = useState(() => readFlag('sp-more-options'));
+  // Filter, labels and watermark change how the PDF's pages look: they belong here.
+  const [look, setLook] = useState(() => readFlag('sp-page-look'));
   const [presetUndo, setPresetUndo] = useState<{
     id: OutputPresetId;
     before: Pick<Settings, 'page' | 'exportPreset' | 'pdf'>;
@@ -675,11 +685,82 @@ export function PagesPanel(p: PagesProps) {
     p.onSettings(applyOutputPreset(p.settings, id));
   };
 
+  // Suggestions: what ScreenScroll noticed and can do, folded to one line each until asked
+  // for, so the panel opens on the few choices every PDF needs (user, 2026-12-03).
+  const sheetsFound = !!p.sheets.detected || p.sheets.readings.length > 0;
+  const small =
+    p.text && printedTextSize(p.text.fontPx, page, p.text.contentWidth).pt < SMALL_PT
+      ? printedTextSize(p.text.fontPx, page, p.text.contentWidth).pt
+      : null;
+  const hints: string[] = [];
+  if (p.ocr.pages.length)
+    hints.push(
+      t(p.ocr.pages.length === 1 ? '{n} page without text of its own' : '{n} pages without text of their own', {
+        n: p.ocr.pages.length,
+      }),
+    );
+  if (sheetsFound)
+    hints.push(p.sheets.detected ? t('Document pages found') : t('Could be document pages'));
+  if (small !== null) hints.push(t('Text prints at {pt}: small', { pt: `${small.toFixed(1)} pt` }));
+  const [openHints, setOpenHints] = useState(() => readFlag('sp-suggestions'));
+  const [textUndo, setTextUndo] = useState<Partial<Settings> | null>(null);
+  const toggleHints = (on: boolean) => {
+    setOpenHints(on);
+    writeFlag('sp-suggestions', on);
+  };
+
   return (
     <aside className={aside} aria-label={t('Page setup')}>
-      <OcrCard o={p.ocr} />
-      <SheetsCard {...p.sheets} />
-      {p.text && <TextSizeCard {...p.text} settings={p.settings} onSettings={p.onSettings} />}
+      {hints.length > 0 && (
+        <section className="mb-3" data-testid="suggestions" aria-label={t('Suggestions')}>
+          <button
+            type="button"
+            aria-expanded={openHints}
+            onClick={() => toggleHints(!openHints)}
+            className="flex w-full items-center gap-1 pb-1 text-left font-semibold focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <ChevronRight
+              aria-hidden
+              size={14}
+              className={`transition-transform ${openHints ? 'rotate-90' : ''}`}
+            />
+            {t('Suggestions')}
+            <span className="rounded-full bg-amber-100 px-1.5 text-[11px] font-medium text-amber-900 dark:bg-amber-900 dark:text-amber-100">
+              {hints.length}
+            </span>
+          </button>
+          {openHints ? (
+            <>
+              <OcrCard o={p.ocr} />
+              {sheetsFound && <SheetsCard {...p.sheets} />}
+              {small !== null && p.text && (
+                <TextSizeCard
+                  {...p.text}
+                  settings={p.settings}
+                  onSettings={p.onSettings}
+                  undo={textUndo}
+                  setUndo={setTextUndo}
+                />
+              )}
+            </>
+          ) : (
+            <ul className="space-y-0.5">
+              {hints.map((h) => (
+                <li key={h}>
+                  <button
+                    type="button"
+                    onClick={() => toggleHints(true)}
+                    className="w-full truncate rounded px-1.5 py-0.5 text-left text-[12px] text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
+                  >
+                    · {h}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+      <h2 className="pb-1 font-semibold">{t('Paper')}</h2>
       <div className="mb-2" data-testid="output-presets">
         <div className="flex items-center justify-between pb-1">
           <span className="text-[12px] text-neutral-500">{t('Presets')}</span>
@@ -721,8 +802,9 @@ export function PagesPanel(p: PagesProps) {
         </div>
       </div>
       <label className={field}>
-        {t('Paper')}
+        {t('Size')}
         <select
+          aria-label={t('Paper')}
           className={control}
           value={paperId}
           onChange={(e) => p.onSettings({ page: { ...page, paper: e.target.value as PaperId } })}
@@ -757,8 +839,18 @@ export function PagesPanel(p: PagesProps) {
           ))}
         </div>
       </div>
-      <div className="py-2">
-        <label htmlFor="style" className="block pb-1">
+      {p.text && small === null && (
+        <TextSizeCard
+                  {...p.text}
+                  settings={p.settings}
+                  onSettings={p.onSettings}
+                  undo={textUndo}
+                  setUndo={setTextUndo}
+                />
+      )}
+      {!sheetsFound && <SheetsCard {...p.sheets} />}
+      <div className="mt-2 border-t border-neutral-200 py-2 dark:border-neutral-800">
+        <label htmlFor="style" className="block pb-1 font-semibold">
           {t('Page breaks')}
         </label>
         <input
@@ -782,6 +874,15 @@ export function PagesPanel(p: PagesProps) {
           <span>{t('Fewer pages')}</span>
           <span>{t('Cleaner breaks')}</span>
         </div>
+        {p.onBreaks && (
+          <button
+            type="button"
+            onClick={p.onBreaks}
+            className="mt-1 text-[12px] text-accent underline-offset-2 hover:underline"
+          >
+            {t('Fine-tune each break →')}
+          </button>
+        )}
       </div>
 
       <p className="py-1 text-neutral-500" data-testid="estimate">
@@ -790,6 +891,30 @@ export function PagesPanel(p: PagesProps) {
           : t('PDF size: about {size}', { size: formatBytes(p.estimate) })}
       </p>
 
+      <button
+        type="button"
+        aria-expanded={look}
+        onClick={() => {
+          setLook(!look);
+          writeFlag('sp-page-look', !look);
+        }}
+        className="mt-2 flex w-full items-center gap-1 border-t border-neutral-200 pt-2 text-left font-semibold focus-visible:outline-2 focus-visible:outline-accent dark:border-neutral-800"
+      >
+        <ChevronRight
+          aria-hidden
+          size={14}
+          className={`transition-transform ${look ? 'rotate-90' : ''}`}
+        />
+        {t('Page look')}
+        <span className="font-normal text-[12px] text-neutral-500">
+          {t('filter, header and footer, watermark')}
+        </span>
+      </button>
+      {look && (
+        <div className="pt-1">
+          <PageMarkPanel settings={p.settings} onSettings={p.onSettings} bare />
+        </div>
+      )}
       <button
         type="button"
         aria-expanded={more}
@@ -808,10 +933,6 @@ export function PagesPanel(p: PagesProps) {
       </button>
       {more && (
         <div className="pt-1">
-          <div className={field}>
-            {t('Theme')}
-            <ThemeSwitch />
-          </div>
           <div className={field}>
             <span id="per-sheet">{t('Pages per sheet')}</span>
             <div role="radiogroup" aria-labelledby="per-sheet" className="flex gap-1">
@@ -1330,11 +1451,14 @@ export function PageMarkPanel({
   settings,
   onSettings,
   children,
+  bare,
 }: {
   settings: Settings;
   onSettings: (patch: Partial<Settings>) => void;
   /** Shown first (Personal data). */
   children?: ReactNode;
+  /** Inside another panel (the PDF layer's "Page look"): no panel frame of its own. */
+  bare?: boolean;
 }) {
   const pdf = settings.pdf;
   const wm = pdf.watermark;
@@ -1344,7 +1468,7 @@ export function PageMarkPanel({
   const presets = settings.presets;
   const setPresets = (patch: Partial<Presets>) => onSettings({ presets: { ...presets, ...patch } });
   return (
-    <aside className={aside} aria-label={t('Page')}>
+    <div className={bare ? '' : aside} aria-label={t('Page look')} role="group">
       {children}
       <FilterPicker
         value={pdf.filter}
@@ -1539,7 +1663,7 @@ export function PageMarkPanel({
       <p className="pt-2 text-[12px] text-neutral-500">
         {t('Shown in Pages and in the saved PDF.')}
       </p>
-    </aside>
+    </div>
   );
 }
 

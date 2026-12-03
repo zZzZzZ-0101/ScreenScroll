@@ -150,12 +150,7 @@ test('wide margins: everything captured by default; Auto crops a 700 px column i
   context,
   serviceWorker,
 }) => {
-  const { studio } = await captureToStudio(
-    context,
-    serviceWorker,
-    'wide-margins.html',
-    1920,
-  );
+  const { studio } = await captureToStudio(context, serviceWorker, 'wide-margins.html', 1920);
   // Default preview & save mode keeps everything captured (no automatic side crop).
   const initial = await studio.evaluate(() =>
     (window as unknown as { __spStudio: StudioHook }).__spStudio.crop(),
@@ -176,9 +171,7 @@ test('wide margins: everything captured by default; Auto crops a 700 px column i
   await studio.getByRole('combobox', { name: 'Crop sides' }).selectOption('auto');
   await expect
     .poll(() =>
-      studio.evaluate(() =>
-        (window as unknown as { __spStudio: StudioHook }).__spStudio.crop(),
-      ),
+      studio.evaluate(() => (window as unknown as { __spStudio: StudioHook }).__spStudio.crop()),
     )
     .toMatchObject({ cropped: true });
   const cropped = await studio.evaluate(() =>

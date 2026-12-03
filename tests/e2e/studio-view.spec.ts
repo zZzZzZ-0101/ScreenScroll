@@ -101,10 +101,14 @@ test('theme: system, light, dark, remembered everywhere', async ({
   await studio.emulateMedia({ colorScheme: 'dark' });
   await expect.poll(theme).toBe('dark'); // System follows the system
 
-  await studio.getByRole('button', { name: 'Theme: System' }).click(); // → Light
+  // The theme is in the header's More menu.
+  await studio.getByRole('button', { name: 'More', exact: true }).click();
+  const themes = studio.getByRole('radiogroup', { name: 'Theme' });
+  await themes.getByRole('radio', { name: 'Light' }).click();
   await expect.poll(theme).toBe('light');
-  await studio.getByRole('button', { name: 'Theme: Light' }).click(); // → Dark
+  await themes.getByRole('radio', { name: 'Dark' }).click();
   await expect.poll(theme).toBe('dark');
+  await studio.keyboard.press('Escape');
   const header = await studio.evaluate(
     () => getComputedStyle(document.querySelector('header')!).backgroundColor,
   );

@@ -137,6 +137,20 @@ export const SETTINGS: SettingEntry[] = [
     recommended: 'studio',
   },
   {
+    id: 'studioStart',
+    section: 'Capture',
+    label: 'The Studio opens on',
+    help: 'The capture exactly as taken, like any screenshot tool; or straight on the pages of the PDF.',
+    kind: 'choice',
+    choices: [
+      { value: 'original', label: 'The capture as taken' },
+      { value: 'pages', label: 'Pages' },
+    ],
+    get: (s) => s.studioStart,
+    set: (_s, v) => ({ studioStart: v as Settings['studioStart'] }),
+    recommended: 'original',
+  },
+  {
     id: 'page.paper',
     section: 'Pages and PDF',
     label: 'Paper',

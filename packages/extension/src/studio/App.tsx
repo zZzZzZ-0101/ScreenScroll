@@ -42,6 +42,8 @@ import {
   TriangleAlert,
   Undo2,
   X,
+  Image as ImageIcon,
+  MoreHorizontal,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EMPTY_PROJECT, saveProject, type OcrMeta, type Project } from '@/shared/db';
@@ -83,8 +85,9 @@ import { DEFAULT_PANEL, SidePanel, type PanelPrefs } from './components/SidePane
 import { ZoomControl, stepZoom, type Zoom } from './components/ZoomControl';
 import { useTheme } from '@/shared/theme';
 import type { Theme } from '@/shared/settings';
-import { BreaksPanel, PageMarkPanel, PagesPanel } from './components/Panel';
+import { BreaksPanel, PagesPanel } from './components/Panel';
 import { DetailsPanel } from './components/DetailsPanel';
+import { OriginalPanel, OriginalView } from './components/OriginalView';
 import { Shortcuts } from './components/Shortcuts';
 import { buildDetails } from '@/studio/engine/details';
 import { DEFAULT_ENGINE, pagesNeedingOcr } from '@screenscroll/core/ocr';
@@ -127,13 +130,29 @@ type Stage =
   | { kind: 'ready' }
   | { kind: 'error'; message: string };
 
-type View = 'pages' | 'breaks' | 'markup';
+type View = 'original' | 'pages' | 'breaks' | 'markup';
 
 /** Three modes, named by what you do in them (UI §3, distilled). */
-const MODES: Array<[View, string, typeof FileText, string]> = [
-  ['pages', 'Pages', FileText, 'See the pages as they will be saved'],
-  ['breaks', 'Breaks', SeparatorHorizontal, 'Move, add or remove page breaks'],
-  ['markup', 'Mark up', PenLine, 'Draw, write, hide private details, crop'],
+/**
+ * The Studio in layers (user, 2026-12-03: "结构要非常清晰"): the capture as taken; marks drawn
+ * on it; and the PDF made from it, whose pages and breaks belong together.
+ */
+const LAYERS: Array<{
+  label: string | null;
+  modes: Array<[View, string, typeof FileText, string]>;
+}> = [
+  { label: null, modes: [['original', 'Original', ImageIcon, 'The capture exactly as taken']] },
+  {
+    label: null,
+    modes: [['markup', 'Mark up', PenLine, 'Draw, write, hide private details, crop']],
+  },
+  {
+    label: 'PDF',
+    modes: [
+      ['pages', 'Pages', FileText, 'See the pages as they will be saved'],
+      ['breaks', 'Breaks', SeparatorHorizontal, 'Move, add or remove page breaks'],
+    ],
+  },
 ];
 
 export type { Edits } from '@/studio/engine/plan';
@@ -147,7 +166,9 @@ export function App() {
   const [session, setSession] = useState<LoadedSession | null>(null);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
-  const [view, setViewState] = useState<View>('pages');
+  // Like any screenshot tool, the Studio opens on the capture as taken (Settings can choose
+  // Pages instead); pages, breaks and marks are one tab away.
+  const [view, setViewState] = useState<View>('original');
   // Per-viewer UI memory (zoom, panel); nothing here needs to sync or persist reliably.
   const [zoom, setZoom] = useState<Zoom>(() => readPref('ss-zoom', 'width' as Zoom));
   const [effective, setEffective] = useState(1);
@@ -197,6 +218,7 @@ export function App() {
         setHistory(emptyHistory(s.project));
         setSession(s);
         setSettings(st);
+        if (st.studioStart === 'pages') setViewState('pages');
         const a = await analyze(
           s,
           frames.current,
@@ -911,6 +933,45 @@ export function App() {
     [activeSession, result, settings, slices, filename, run, outAnns, pageOcr],
   );
 
+  /**
+   * The capture as taken, saved or copied as one picture: no crop, no filter, no marks, no
+   * page labels, whatever is set for the PDF.
+   */
+  const doOriginal = useCallback(
+    async (how: 'save' | 'copy') => {
+      if (!activeSession || !frames.current) return;
+      const f = frames.current;
+      const full = { x0: 0, x1: activeSession.width };
+      const all = { y0: 0, y1: activeSession.height };
+      await run(how === 'save' ? 'Exporting' : 'Copying', async (progress) => {
+        const parts = await exportLongImage(activeSession, f, full, 'png', progress, [], all);
+        if (how === 'copy') {
+          if (parts.length > 1)
+            throw new Error('Too tall to copy as one image. Use Save PDF or save it as images.');
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': parts[0]! })]);
+          return t('Copied as an image');
+        }
+        if (parts.length === 1)
+          return saved(await download(parts[0]!, filename('png'), 'image/png'), filename('png'));
+        const base = filename('png').replace(/\.png$/, '');
+        const zip = zipBlobs(
+          await Promise.all(
+            parts.map(async (part, i) => ({
+              name: `${base}-part${i + 1}.png`,
+              bytes: new Uint8Array(await part.arrayBuffer()),
+            })),
+          ),
+        );
+        const name = await download(zip, filename('zip'), 'application/zip');
+        return t('The image was too tall for one file, so it was saved in {n} parts: {name}', {
+          n: parts.length,
+          name,
+        });
+      });
+    },
+    [activeSession, filename, run],
+  );
+
   const doPrint = useCallback(async () => {
     if (!activeSession || !result || !result.ok || !settings || !frames.current) return;
     const f = frames.current;
@@ -1138,7 +1199,9 @@ export function App() {
         void doDebug();
       } else if (mod && e.key.toLowerCase() === 's') {
         e.preventDefault();
-        void doExport('pdf');
+        // The main button's action: the image as taken in Original, the PDF elsewhere.
+        if (view === 'original') void doOriginal('save');
+        else void doExport('pdf');
       } else if (mod && e.shiftKey && e.key.toLowerCase() === 'c') {
         e.preventDefault();
         void doCopy();
@@ -1153,6 +1216,7 @@ export function App() {
     return () => removeEventListener('keydown', onKey);
   }, [
     doExport,
+    doOriginal,
     doCopy,
     doPrint,
     doDebug,
@@ -1181,7 +1245,7 @@ export function App() {
         crop: () => result.crop,
         warnings: () => warnings,
         project: () => project,
-        size: () => ({ width: activeSession.width, height: activeSession.height }),
+        size: () => ({ width: activeSession.width, height: activeSession.height, dpr: activeSession.dpr }),
         async pdfBase64() {
           const bytes = await exportPdf(
             activeSession,
@@ -1249,10 +1313,22 @@ export function App() {
   const panelBody =
     showDetails && details ? (
       <DetailsPanel details={details} onClose={() => setShowDetails(false)} />
+    ) : view === 'original' && result.ok ? (
+      <OriginalPanel
+        width={activeSession.width}
+        height={activeSession.height}
+        dpr={activeSession.dpr}
+        busy={!!busy}
+        onSaveImage={() => void doOriginal('save')}
+        onCopy={() => void doOriginal('copy')}
+        onPages={() => setView('pages')}
+        onMarkup={() => setView('markup')}
+      />
     ) : view === 'pages' || !result.ok ? (
       <PagesPanel
         settings={settings}
         onSettings={updateSettings}
+        onBreaks={() => setView('breaks')}
         filename={filename('pdf')}
         cropped={result.ok && result.crop.cropped}
         sheetCount={analysis.sheets?.sheets.length ?? null}
@@ -1320,7 +1396,9 @@ export function App() {
         }}
       />
     ) : view === 'markup' ? (
-      <PageMarkPanel settings={settings} onSettings={updateSettings}>
+      // Mark up is what is drawn on the capture, and hiding private details; how the PDF's
+      // pages look (filter, labels, watermark) is in the PDF layer.
+      <aside className="h-full overflow-y-auto p-3" aria-label={t('Mark up')}>
         <RedactCard
           runs={allRuns}
           slices={slices}
@@ -1336,7 +1414,10 @@ export function App() {
             onDownload: () => void getOcrModel(),
           }}
         />
-      </PageMarkPanel>
+        <p className="pt-3 text-[12px] text-neutral-500">
+          {t('Filter, header and footer, and watermark are in PDF → Pages → Page look.')}
+        </p>
+      </aside>
     ) : null;
   const panel = panelBody && (
     <SidePanel prefs={panelPrefs} onPrefs={changePanel} label="panel">
@@ -1378,7 +1459,10 @@ export function App() {
             {[
               domain,
               captured,
-              result.ok
+              // Pages belong to the PDF layer; the capture as taken is one picture.
+              view === 'original'
+                ? `${Math.round(activeSession.width * activeSession.dpr).toLocaleString('en-US')} × ${Math.round(activeSession.height * activeSession.dpr).toLocaleString('en-US')} px`
+                : result.ok
                 ? selection.excludedSet.size > 0
                   ? t('{shown} of {total} pages', {
                       shown: slices.length,
@@ -1396,20 +1480,32 @@ export function App() {
           aria-label={t('Mode')}
           className="flex rounded-lg bg-neutral-100 p-0.5 dark:bg-neutral-800"
         >
-          {MODES.map(([v, label, Icon, hint]) => (
-            <button
-              key={v}
-              role="tab"
-              type="button"
-              aria-selected={view === v}
-              title={t(hint)}
-              disabled={!result.ok}
-              onClick={() => setView(v)}
-              className={`flex items-center gap-1.5 rounded-md px-3 py-1 focus-visible:outline-2 focus-visible:outline-accent ${view === v ? 'bg-white font-medium shadow-sm dark:bg-neutral-700' : 'text-neutral-600 hover:text-neutral-900 dark:text-neutral-300 dark:hover:text-white'}`}
-            >
-              <Icon aria-hidden size={15} />
-              {t(label)}
-            </button>
+          {LAYERS.map((layer, i) => (
+            <div key={i} className="flex items-center">
+              {i > 0 && (
+                <span aria-hidden className="mx-1 h-4 w-px bg-neutral-300 dark:bg-neutral-600" />
+              )}
+              {layer.label && (
+                <span className="px-1.5 text-[11px] font-semibold tracking-wide text-neutral-400 uppercase">
+                  {t(layer.label)}
+                </span>
+              )}
+              {layer.modes.map(([v, label, Icon, hint]) => (
+                <button
+                  key={v}
+                  role="tab"
+                  type="button"
+                  aria-selected={view === v}
+                  title={t(hint)}
+                  disabled={!result.ok}
+                  onClick={() => setView(v)}
+                  className={`flex items-center gap-1.5 rounded-md px-3 py-1 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-accent ${view === v ? 'bg-white font-medium shadow-sm dark:bg-neutral-700' : 'text-neutral-600 hover:text-neutral-900 dark:text-neutral-300 dark:hover:text-white'}`}
+                >
+                  <Icon aria-hidden size={15} />
+                  {t(label)}
+                </button>
+              ))}
+            </div>
           ))}
         </div>
         <div className="flex flex-1 items-center justify-end gap-1.5">
@@ -1508,28 +1604,23 @@ export function App() {
               )}
             </div>
           )}
-          <button
-            type="button"
-            aria-label={t('Details')}
-            aria-pressed={showDetails}
-            title={t('Details: every number and how it was calculated (I)')}
-            onClick={() => setShowDetails((v) => !v)}
-            className={`rounded-md p-1.5 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-accent dark:hover:bg-neutral-800 ${showDetails ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-600 dark:text-neutral-300'}`}
-          >
-            <Info aria-hidden size={17} />
-          </button>
-          <button
-            type="button"
-            aria-label={t('Keyboard shortcuts')}
-            aria-pressed={showShortcuts}
-            title={t('Keyboard shortcuts (?)')}
-            onClick={() => setShowShortcuts((v) => !v)}
-            className={`rounded-md p-1.5 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-accent dark:hover:bg-neutral-800 ${showShortcuts ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-600 dark:text-neutral-300'}`}
-          >
-            <Keyboard aria-hidden size={17} />
-          </button>
-          <ThemeButton theme={theme} onTheme={setTheme} />
+          <MoreMenu
+            showDetails={showDetails}
+            onDetails={() => setShowDetails((v) => !v)}
+            onShortcuts={() => setShowShortcuts(true)}
+            theme={theme}
+            onTheme={setTheme}
+          />
           <SaveMenu
+            primary={
+              view === 'original'
+                ? {
+                    label: t('Save image'),
+                    title: t('Save the capture as taken, as one PNG (Ctrl+S)'),
+                    onClick: () => void doOriginal('save'),
+                  }
+                : undefined
+            }
             disabled={!!busy || !result.ok}
             onExport={doExport}
             onCopy={doCopy}
@@ -1543,7 +1634,7 @@ export function App() {
         {panel && panelPrefs.side === 'left' && panel}
         {result.ok ? (
           <>
-            {view !== 'markup' && (
+            {view !== 'markup' && view !== 'original' && (
               <Thumbnails
                 analysis={analysis}
                 rawSlices={rawSlices}
@@ -1666,7 +1757,15 @@ export function App() {
                   pageFit={view === 'pages'}
                 />
               </div>
-              {view === 'pages' ? (
+              {view === 'original' ? (
+                <OriginalView
+                  session={activeSession}
+                  frames={frames.current!}
+                  zoom={zoom === 'page' ? 'width' : zoom}
+                  onZoom={changeZoom}
+                  onEffective={setEffective}
+                />
+              ) : view === 'pages' ? (
                 <PagesView
                   watermark={settings.pdf.watermark}
                   filter={settings.pdf.filter}
@@ -1768,20 +1867,100 @@ const THEMES: Array<[Theme, string, typeof Sun]> = [
 ];
 
 /** One button that cycles system → light → dark; its label says which is on. */
-function ThemeButton({ theme, onTheme }: { theme: Theme; onTheme: (t: Theme) => void }) {
-  const i = THEMES.findIndex(([t]) => t === theme);
-  const [, label, Icon] = THEMES[i]!;
-  const next = THEMES[(i + 1) % THEMES.length]!;
+/**
+ * What is used now and then (the numbers behind the pages, the keys, the theme), folded
+ * into one menu so the header keeps to what a capture needs.
+ */
+function MoreMenu(p: {
+  showDetails: boolean;
+  onDetails: () => void;
+  onShortcuts: () => void;
+  theme: Theme;
+  onTheme: (t: Theme) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    addEventListener('pointerdown', away);
+    addEventListener('keydown', esc);
+    return () => {
+      removeEventListener('pointerdown', away);
+      removeEventListener('keydown', esc);
+    };
+  }, [open]);
+  const item =
+    'flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-accent dark:hover:bg-neutral-800';
   return (
-    <button
-      type="button"
-      aria-label={`Theme: ${label}`}
-      title={`Theme: ${label}. Click for ${next[1].toLowerCase()}.`}
-      onClick={() => onTheme(next[0])}
-      className="rounded-md p-1.5 text-neutral-600 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-accent dark:text-neutral-300 dark:hover:bg-neutral-800"
-    >
-      <Icon aria-hidden size={17} />
-    </button>
+    <div ref={root} className="relative">
+      <button
+        type="button"
+        aria-label={t('More')}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        title={t('More: details, keyboard shortcuts, theme')}
+        onClick={() => setOpen((v) => !v)}
+        className={`rounded-md p-1.5 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-accent dark:hover:bg-neutral-800 ${open || p.showDetails ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-600 dark:text-neutral-300'}`}
+      >
+        <MoreHorizontal aria-hidden size={17} />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 z-30 mt-1 w-64 rounded-md border border-neutral-200 bg-white p-1 text-[13px] shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
+        >
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={p.showDetails}
+            className={item}
+            onClick={() => {
+              p.onDetails();
+              setOpen(false);
+            }}
+          >
+            <Info aria-hidden size={15} />
+            <span className="flex-1">{t('Details')}</span>
+            <kbd className="text-[11px] text-neutral-400">I</kbd>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className={item}
+            onClick={() => {
+              p.onShortcuts();
+              setOpen(false);
+            }}
+          >
+            <Keyboard aria-hidden size={15} />
+            <span className="flex-1">{t('Keyboard shortcuts')}</span>
+            <kbd className="text-[11px] text-neutral-400">?</kbd>
+          </button>
+          <div className="mt-1 border-t border-neutral-200 px-2 pt-2 pb-1 dark:border-neutral-700">
+            <p className="pb-1 text-[12px] text-neutral-500">{t('Theme')}</p>
+            <div role="radiogroup" aria-label={t('Theme')} className="flex gap-1">
+              {THEMES.map(([v, label, Icon]) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="radio"
+                  aria-checked={p.theme === v}
+                  onClick={() => p.onTheme(v)}
+                  className={`flex flex-1 items-center justify-center gap-1 rounded border px-1.5 py-1 text-[12px] ${p.theme === v ? 'border-accent bg-accent/10 text-accent' : 'border-neutral-300 dark:border-neutral-700'}`}
+                >
+                  <Icon aria-hidden size={13} />
+                  {t(label)}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 

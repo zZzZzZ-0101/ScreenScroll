@@ -13,6 +13,11 @@ interface ExtOptions {
   /** A real window (1600 × 1000) whose size sets the page's, instead of an emulated
    * 1280 × 800 viewport; for tests that resize the window. */
   windowed: boolean;
+  /** Where the Studio opens. Most tests work on pages; the default (the capture as taken)
+   * has tests of its own that choose 'original'. */
+  studioStart: 'original' | 'pages';
+  /** Whether the Pages panel's suggestions start unfolded (a per-viewer preference). */
+  suggestionsOpen: boolean;
 }
 
 interface ExtFixtures {
@@ -25,7 +30,9 @@ interface ExtFixtures {
 export const test = base.extend<ExtFixtures & ExtOptions>({
   utf8: [true, { option: true }],
   windowed: [false, { option: true }],
-  context: async ({ utf8, windowed }, use) => {
+  studioStart: ['pages', { option: true }],
+  suggestionsOpen: [true, { option: true }],
+  context: async ({ utf8, windowed, suggestionsOpen }, use) => {
     const context = await chromium.launchPersistentContext('', {
       channel: 'chromium',
       headless: !process.env.HEADED,
@@ -37,11 +44,21 @@ export const test = base.extend<ExtFixtures & ExtOptions>({
       ],
       env: { ...process.env, LANG: utf8 ? 'C.UTF-8' : 'C', LC_ALL: utf8 ? 'C.UTF-8' : 'C' },
     });
+    if (suggestionsOpen)
+      await context.addInitScript(() => {
+        if (location.protocol !== 'chrome-extension:') return;
+        for (const key of ['sp-suggestions', 'sp-page-look'])
+          if (localStorage.getItem(key) === null) localStorage.setItem(key, '1');
+      });
     await use(context);
     await context.close();
   },
-  serviceWorker: async ({ context }, use) => {
+  serviceWorker: async ({ context, studioStart }, use) => {
     const sw = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+    await sw.evaluate(async (start) => {
+      const { settings } = await chrome.storage.local.get('settings');
+      await chrome.storage.local.set({ settings: { ...(settings ?? {}), studioStart: start } });
+    }, studioStart);
     await use(sw);
   },
   extensionId: async ({ serviceWorker }, use) => {

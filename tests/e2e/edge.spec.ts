@@ -142,6 +142,10 @@ test('corrupted settings in storage do not break the Studio', async ({
     await serviceWorker.evaluate(async (v) => chrome.storage.local.set({ settings: v }), bad);
     const studio = await capture(context, serviceWorker, 'article.html');
     expect(await slices(studio)).toBeGreaterThan(1);
+    // Damaged settings fall back to the defaults, so the Studio opens on the capture as
+    // taken, ready to save; the PDF layer is ready too.
+    await expect(studio.getByRole('button', { name: 'Save image', exact: true })).toBeEnabled();
+    await studio.getByRole('tab', { name: 'Pages' }).click();
     await expect(studio.getByRole('button', { name: 'Save PDF' })).toBeEnabled();
     await studio.close();
   }
@@ -174,8 +178,8 @@ test('fast typing in settings fields keeps every character', async ({ context, s
   await expect(
     studio.getByText(/^Quarterly report \d{4}-\d{2}-\d{2} final-final v2\.pdf$/),
   ).toBeVisible();
-  // Page labels live in Mark up → Page.
-  await studio.getByRole('tab', { name: 'Mark up' }).click();
+  // Page labels live in PDF → Pages → Page look.
+  await studio.getByRole('tab', { name: 'Pages' }).click();
   const header = studio.getByRole('textbox', { name: 'Header left' });
   await header.pressSequentially('{title} · draft', { delay: 0 });
   await expect(header).toHaveValue('{title} · draft');
@@ -270,7 +274,7 @@ test('mark up: no-ops, tiny drags and leaving mid-edit', async ({ context, servi
   await studio.keyboard.press('Control+y');
   await studio.keyboard.press('Delete');
   expect((await anns()).annotations).toEqual([]);
-  await expect(studio.getByRole('button', { name: 'Undo' })).toBeDisabled();
+  await expect(studio.getByTestId('header-undo')).toBeDisabled();
 
   // A 2 px drag is a click, not a shape; a 10 px crop is too small to mean anything.
   await studio.keyboard.press('r');
@@ -361,18 +365,19 @@ test('break edits survive switching modes, undo/redo, and reloading the Studio',
   expect(await ys()).toEqual(before);
 });
 
-test('Mark up → Page: watermark on chosen pages, in the preview and the PDF', async ({
+test('Page look: watermark on chosen pages, in the preview and the PDF', async ({
   context,
   serviceWorker,
 }) => {
   const studio = await capture(context, serviceWorker, 'article.html');
-  await studio.getByRole('tab', { name: 'Mark up' }).click();
-  const page = studio.getByRole('complementary', { name: 'Page' });
+  await studio.getByRole('tab', { name: 'Pages' }).click();
+  const page = studio.getByRole('group', { name: 'Page look' });
   await expect(page).toBeVisible();
   await page.getByRole('textbox', { name: 'Watermark text' }).fill('DRAFT ONLY');
   await page.getByRole('radio', { name: 'These pages:' }).check();
   await page.getByRole('textbox', { name: 'Watermark pages' }).fill('2');
   // Shown right away in Mark up too, over page 2 only.
+  await studio.getByRole('tab', { name: 'Mark up' }).click();
   const markup = studio.getByTestId('annotate-view').getByTestId('watermark-preview');
   await expect(markup).toHaveCount(1);
   await expect(markup).toHaveText('DRAFT ONLY');
@@ -417,17 +422,13 @@ test('Mark up → Page: watermark on chosen pages, in the preview and the PDF', 
   expect(await textOf(2)).toContain('DRAFT ONLY');
 
   // Every page, then remove.
-  await studio.getByRole('tab', { name: 'Mark up' }).click();
   await page.getByRole('radio', { name: 'Every page' }).check();
-  await studio.getByRole('tab', { name: 'Pages' }).click();
   await expect(studio.getByTestId('watermark-preview')).toHaveCount(pdf.numPages);
-  await studio.getByRole('tab', { name: 'Mark up' }).click();
   await page.getByRole('button', { name: 'Remove watermark' }).click();
-  await studio.getByRole('tab', { name: 'Pages' }).click();
   await expect(studio.getByTestId('watermark-preview')).toHaveCount(0);
 });
 
-test('Mark up → Filter: black & white reaches the PDF; its text stays searchable', async ({
+test('Page look → Filter: black & white reaches the PDF; its text stays searchable', async ({
   context,
   serviceWorker,
 }) => {
@@ -478,12 +479,18 @@ test('Mark up → Filter: black & white reaches the PDF; its text stays searchab
       }
       return mid / (d.length / 4);
     });
+  // (Once there and back first, so both readings are of the same freshly drawn view.)
+  await studio.getByRole('tab', { name: 'Pages' }).click();
+  await studio.getByRole('tab', { name: 'Mark up' }).click();
   const before = await greys();
+  // The filter is chosen in PDF → Pages → Page look…
+  await studio.getByRole('tab', { name: 'Pages' }).click();
   await studio.getByRole('radio', { name: /^Black & white/ }).check();
-  // …and the filter right away: only black and white left.
-  await expect.poll(greys).toBeLessThan(before * 0.2);
   await studio.getByRole('button', { name: 'About Black & white' }).click();
   await expect(studio.getByText(/Sauvola 2000/)).toBeVisible();
+  // …and Mark up shows it right away: only black and white left.
+  await studio.getByRole('tab', { name: 'Mark up' }).click();
+  await expect.poll(greys).toBeLessThan(before * 0.2);
   const bw = await page1();
   // Fewer in-between greys (only the edges the PDF viewer smooths), the same text, still ink.
   expect(bw.mid).toBeLessThan(original.mid * 0.6);
@@ -497,12 +504,12 @@ test('Mark up → Filter: black & white reaches the PDF; its text stays searchab
   expect(stored).toBe('bw');
 });
 
-test('Mark up → Page: presets can be added, removed, restored, and are remembered', async ({
+test('Page look: presets can be added, removed, restored, and are remembered', async ({
   context,
   serviceWorker,
 }) => {
   const studio = await capture(context, serviceWorker, 'article.html');
-  await studio.getByRole('tab', { name: 'Mark up' }).click();
+  await studio.getByRole('tab', { name: 'Pages' }).click();
   const wm = studio.getByRole('group', { name: 'Watermark presets' });
   const text = studio.getByRole('textbox', { name: 'Watermark text' });
 
@@ -531,7 +538,7 @@ test('Mark up → Page: presets can be added, removed, restored, and are remembe
   // Remembered after a reload.
   await studio.waitForTimeout(500);
   await studio.reload();
-  await studio.getByRole('tab', { name: 'Mark up' }).click();
+  await studio.getByRole('tab', { name: 'Pages' }).click();
   await expect(wm.getByRole('button', { name: 'INTERNAL ONLY', exact: true })).toBeVisible();
   await expect(wm.getByRole('button', { name: 'COPY', exact: true })).toHaveCount(0);
   await labels.getByRole('button', { name: 'Remove preset Q3 report | {page}/{pages}' }).click();
@@ -568,7 +575,8 @@ test('PDF quality presets order the file sizes; Details shows the numbers behind
   expect(sizes.Best!).toBeLessThan(sizes.Lossless!);
 
   // Details: open with the header button, values and calculations shown, one row per page.
-  await studio.getByRole('button', { name: 'Details', exact: true }).click();
+  await studio.getByRole('button', { name: 'More', exact: true }).click();
+  await studio.getByRole('menuitemcheckbox', { name: /Details/ }).click();
   const panel = studio.getByRole('complementary', { name: 'Details' });
   await expect(panel.getByText('PDF quality', { exact: true })).toBeVisible();
   await expect(panel.getByText('Lossless', { exact: true })).toBeVisible();
