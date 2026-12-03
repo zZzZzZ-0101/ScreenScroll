@@ -158,13 +158,13 @@ test('wide margins: everything captured by default; Auto crops a 700 px column i
   expect(initial.cropped).toBe(false);
   expect(initial.x0).toBe(0);
   expect(initial.x1).toBeGreaterThanOrEqual(1900);
-  await expect
-    .poll(() =>
-      studio.evaluate(() =>
-        (window as unknown as { __spStudio: StudioHook }).__spStudio.warnings(),
-      ),
-    )
-    .toContainEqual(expect.stringMatching(/^Text will be small \(≈\d\.\d pt\)/));
+  // The text prints small: said once, in Pages → Suggestions (not again as a note).
+  await expect(studio.getByTestId('suggestions')).toContainText(/Text prints at \d\.\d pt: small/);
+  expect(
+    await studio.evaluate(() =>
+      (window as unknown as { __spStudio: StudioHook }).__spStudio.warnings(),
+    ),
+  ).not.toContainEqual(expect.stringMatching(/Text will be small/));
 
   // Turning Crop sides to Auto trims the wide empty side margins so text stays readable.
   await studio.getByRole('button', { name: 'More options' }).click();

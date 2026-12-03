@@ -457,12 +457,15 @@ test('Page look → Filter: black & white reaches the PDF; its text stays search
     const d = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
     let mid = 0;
     let ink = 0;
+    let colour = 0;
     for (let i = 0; i < d.length; i += 4) {
       const v = (d[i]! + d[i + 1]! + d[i + 2]!) / 3;
       if (v > 40 && v < 215) mid++;
       if (v < 128) ink++;
+      if (Math.max(d[i]!, d[i + 1]!, d[i + 2]!) - Math.min(d[i]!, d[i + 1]!, d[i + 2]!) > 40)
+        colour++;
     }
-    return { text, mid: mid / (d.length / 4), ink: ink / (d.length / 4) };
+    return { text, mid: mid / (d.length / 4), ink: ink / (d.length / 4), colour };
   };
   const original = await page1();
   await studio.getByRole('tab', { name: 'Mark up' }).click();
@@ -492,8 +495,13 @@ test('Page look → Filter: black & white reaches the PDF; its text stays search
   await studio.getByRole('tab', { name: 'Mark up' }).click();
   await expect.poll(greys).toBeLessThan(before * 0.2);
   const bw = await page1();
-  // Fewer in-between greys (only the edges the PDF viewer smooths), the same text, still ink.
-  expect(bw.mid).toBeLessThan(original.mid * 0.6);
+  // Only black and white: the coloured links are gone (the original has them), and fewer
+  // in-between greys are left. Some stay: the PDF viewer smooths the edges of the page image
+  // as it scales it, and with the whole width kept (the default since 2026-11-29) the text
+  // is small enough on paper that those edges are a fair share of it.
+  expect(original.colour).toBeGreaterThan(100);
+  expect(bw.colour).toBe(0);
+  expect(bw.mid).toBeLessThan(original.mid * 0.8);
   expect(bw.ink).toBeGreaterThan(0.01);
   expect(bw.text).toContain('Article fixture');
   // Remembered, like the other page settings.

@@ -18,7 +18,6 @@ import {
   undo,
   medianFontPx,
   moveByClamped,
-  readabilityAdvice,
   type Annotation,
   type History,
   type Rect,
@@ -603,11 +602,7 @@ export function App() {
         }
       }
     }
-    const advice = readabilityAdvice(
-      medianFontPx(allRuns.map((t) => t.fontSizePx)),
-      result.layout.s,
-    );
-    if (advice) pushRaw(advice);
+    // Small text is not repeated here: Pages → Suggestions says it once, with one-click fixes.
     if (result.layout.scaleClamped)
       pushRaw('The fixed scale was reduced so the page fits the paper width.');
     for (const s of slices) for (const w of s.warnings) pushRaw(w);
