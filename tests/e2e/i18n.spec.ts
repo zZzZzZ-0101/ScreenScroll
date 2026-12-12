@@ -46,7 +46,7 @@ test('Simplified Chinese: panel, Settings and the Studio follow the language set
   await studio.setViewportSize({ width: 1280, height: 800 });
   await expect(studio.getByRole('tab', { name: '页面' })).toBeVisible({ timeout: 60_000 });
   await expect(studio.getByRole('tab', { name: '标注' })).toBeVisible();
-  await expect(studio.getByRole('button', { name: '保存 PDF', exact: true })).toBeVisible();
+  await expect(studio.getByRole('button', { name: '保存为 PDF…', exact: true })).toBeVisible();
   await expect(studio.getByText(/\d+ 页/).first()).toBeVisible();
   await studio.waitForTimeout(800);
   await studio.screenshot({ path: 'e2e-artifacts/studio-zh.png' });
