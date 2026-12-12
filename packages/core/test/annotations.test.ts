@@ -173,7 +173,9 @@ describe('resizeAnnotation', () => {
 
   it('resizes every box kind cleanly across all 8 handles', () => {
     const base: Annotation = { id: 'r1', kind: 'rect', style: s, x: 100, y: 100, w: 200, h: 100 };
-    const cases: Array<[ResizeHandle, number, number, { x: number; y: number; w: number; h: number }]> = [
+    const cases: Array<
+      [ResizeHandle, number, number, { x: number; y: number; w: number; h: number }]
+    > = [
       ['nw', -20, -10, { x: 80, y: 90, w: 220, h: 110 }],
       ['n', 99, -25, { x: 100, y: 75, w: 200, h: 125 }],
       ['ne', 30, -15, { x: 100, y: 85, w: 230, h: 115 }],
@@ -241,13 +243,13 @@ describe('moveEndpoint', () => {
 
   it('moves start and end points of arrows and lines and clamps to document bounds', () => {
     const movedStart = moveEndpoint(arrow, 'start', 20, 30, doc);
-    expect(movedStart.kind === 'arrow' && [movedStart.x1, movedStart.y1, movedStart.x2, movedStart.y2]).toEqual([
-      20, 30, 100, 100,
-    ]);
+    expect(
+      movedStart.kind === 'arrow' && [movedStart.x1, movedStart.y1, movedStart.x2, movedStart.y2],
+    ).toEqual([20, 30, 100, 100]);
     const movedEnd = moveEndpoint(arrow, 'end', 999, -20, doc);
-    expect(movedEnd.kind === 'arrow' && [movedEnd.x1, movedEnd.y1, movedEnd.x2, movedEnd.y2]).toEqual([
-      0, 0, 800, 0,
-    ]);
+    expect(
+      movedEnd.kind === 'arrow' && [movedEnd.x1, movedEnd.y1, movedEnd.x2, movedEnd.y2],
+    ).toEqual([0, 0, 800, 0]);
 
     const line: Annotation = { id: 'l1', kind: 'line', style: s, x1: 10, y1: 10, x2: 50, y2: 50 };
     const lineEnd = moveEndpoint(line, 'start', -100, 700, doc);
@@ -269,7 +271,12 @@ describe('resizeRegion and moveRegion', () => {
     expect(resizeRegion(crop, 's', 99, -50, doc)).toEqual({ x0: 100, x1: 500, y0: 100, y1: 350 });
     expect(resizeRegion(crop, 'w', 50, 99, doc)).toEqual({ x0: 150, x1: 500, y0: 100, y1: 400 });
     expect(resizeRegion(crop, 'e', -50, 99, doc)).toEqual({ x0: 100, x1: 450, y0: 100, y1: 400 });
-    expect(resizeRegion(crop, 'ne', 1000, -500, doc)).toEqual({ x0: 100, x1: 1000, y0: 0, y1: 400 });
+    expect(resizeRegion(crop, 'ne', 1000, -500, doc)).toEqual({
+      x0: 100,
+      x1: 1000,
+      y0: 0,
+      y1: 400,
+    });
     expect(resizeRegion(crop, 'sw', -500, 1000, doc)).toEqual({ x0: 0, x1: 500, y0: 100, y1: 800 });
 
     // Flip east edge past west edge.

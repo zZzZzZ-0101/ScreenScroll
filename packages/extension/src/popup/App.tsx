@@ -26,7 +26,7 @@ import { lastSession, storageSummary, type SessionRecord } from '@/shared/db';
 import type { CaptureMode, CapturePause, CaptureResume } from '@/shared/messages';
 import { loadSettings, saveSettings, type Settings } from '@/shared/settings';
 import { ThemeSwitch } from '@/shared/ThemeSwitch';
-import { t } from '@/shared/i18n';
+import { t, tMsg } from '@/shared/i18n';
 
 /**
  * UI §1: the small panel under the toolbar icon. One main action, every other way to
@@ -105,7 +105,11 @@ export function App() {
     // Show the change at once; storage catches up.
     setSettings((s) => s && { ...s, ...patch });
     void saveSettings(patch);
+    // Turning the width off keeps the width that was set (1200, 1440…) for turning it on.
+    if (patch.capture?.width) rememberWidth(patch.capture.width);
   };
+  const widthChoice = (settings?.capture.width || lastWidth()) as Settings['capture']['width'];
+  const note = 'pb-1 text-[11px] text-neutral-500';
 
   async function capture(mode: CaptureMode) {
     if (busy) return; // a double click must not start two captures
@@ -192,10 +196,6 @@ export function App() {
           )}
         </div>
       </header>
-      <div className="mb-2 flex items-center justify-between">
-        <span className="text-neutral-500">{t('Theme')}</span>
-        <ThemeSwitch />
-      </div>
 
       {running && (
         <section
@@ -242,7 +242,7 @@ export function App() {
           role="alert"
           className="mb-2 rounded-md bg-neutral-100 p-2 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
         >
-          {blocked}
+          {tMsg(blocked)}
         </p>
       )}
 
@@ -311,32 +311,37 @@ export function App() {
             ))}
           </div>
         </div>
+        {delay > 0 && (
+          <p className={note} data-testid="timer-note">
+            {t('The timer is for Full page, Visible area and Clean page.')}
+          </p>
+        )}
         {settings && (
           <>
             <Choice
               id="speed"
               label={t('Speed')}
               title={t(
-                'Fast: shorter waits between screens. Careful: waits longer for pictures and slow pages.',
+                'Careful: waits longer for pictures and slow pages. Fast: shorter waits between screens.',
               )}
               value={settings.capture.speed}
               options={[
-                ['fast', t('Fast')],
-                ['normal', t('Normal')],
                 ['careful', t('Careful')],
+                ['normal', t('Normal')],
+                ['fast', t('Fast')],
               ]}
               onChange={(speed) => update({ capture: { ...settings.capture, speed } })}
             />
             <Choice
               id="scrolling"
-              label={t('Scrolling')}
+              label={t('While capturing')}
               title={t(
-                'In background: the page stays where you are while it is captured (Chrome shows a “debugging” bar meanwhile).',
+                'Page stays still: a full-page capture leaves the page where you are. Other modes still scroll.',
               )}
               value={settings.capture.quiet && debuggerAvailable ? 'quiet' : 'screen'}
               options={[
-                ['screen', t('On screen')],
-                ['quiet', t('In background')],
+                ['screen', t('Scrolls')],
+                ['quiet', t('Stays still')],
               ]}
               disabledOption={(v) =>
                 v === 'quiet' && !debuggerAvailable ? t('Requires Chrome or Edge.') : undefined
@@ -361,7 +366,7 @@ export function App() {
               id="sharp"
               label={t('Sharpness')}
               title={t(
-                '2× and 3× render the page at a higher density for crisp print; Chrome shows a “debugging” bar while they capture.',
+                '2× and 3× render the page at a higher density for crisp print. Files are about 2–4× larger.',
               )}
               value={debuggerAvailable ? settings.capture.resolution : 'standard'}
               options={[
@@ -389,14 +394,14 @@ export function App() {
             <Choice
               id="width"
               label={t('Page width')}
-              title={t('1000 px lays wide pages out narrower, so text prints bigger.')}
-              value={settings.capture.width === 0 ? 'as' : 'narrow'}
+              title={t('A narrower width lays wide pages out again, so text prints bigger.')}
+              value={settings.capture.width === 0 ? 'as' : 'set'}
               options={[
-                ['as', t('As shown')],
-                ['narrow', '1000 px'],
+                ['as', t('As it is')],
+                ['set', `${widthChoice} px`],
               ]}
               onChange={(v) =>
-                update({ capture: { ...settings.capture, width: v === 'as' ? 0 : 1000 } })
+                update({ capture: { ...settings.capture, width: v === 'as' ? 0 : widthChoice } })
               }
             />
             {settings.capture.width !== 0 && (
@@ -404,11 +409,25 @@ export function App() {
                 className="pb-1 text-[11px] text-amber-700 dark:text-amber-300"
                 data-testid="width-note"
               >
-                {t('The browser window narrows to {w} px while capturing, then comes back.', {
-                  w: settings.capture.width,
-                })}
+                {t(
+                  'The browser window narrows to {w} px while capturing a full page or the visible area, then comes back.',
+                  { w: settings.capture.width },
+                )}
               </p>
             )}
+            {settings.capture.quiet && debuggerAvailable && (
+              <p className={note} data-testid="quiet-note">
+                {t('Only full-page captures keep the page still; other modes scroll it.')}
+              </p>
+            )}
+            {debuggerAvailable &&
+              (settings.capture.quiet || settings.capture.resolution !== 'standard') && (
+                <p className={note} data-testid="debugger-note">
+                  {t(
+                    'While it captures, Chrome shows a bar saying ScreenScroll is debugging this browser. That is how the browser allows it; the bar goes away afterwards.',
+                  )}
+                </p>
+              )}
             <div className={row}>
               <span id="after" className="text-neutral-600 dark:text-neutral-300">
                 {t('After capture')}
@@ -441,11 +460,16 @@ export function App() {
               <span className="text-neutral-600 dark:text-neutral-300">{t('Paper')}</span>
               <select
                 className="rounded-md border border-neutral-300 bg-white px-2 py-0.5 dark:border-neutral-700 dark:bg-neutral-900"
-                value={typeof settings.page.paper === 'string' ? settings.page.paper : 'A4'}
+                value={typeof settings.page.paper === 'string' ? settings.page.paper : 'custom'}
                 onChange={(e) =>
                   update({ page: { ...settings.page, paper: e.target.value as PaperId } })
                 }
               >
+                {typeof settings.page.paper !== 'string' && (
+                  <option value="custom" disabled>
+                    {t('Custom')}
+                  </option>
+                )}
                 {Object.keys(PAPERS).map((id) => (
                   <option key={id}>{id}</option>
                 ))}
@@ -510,11 +534,32 @@ export function App() {
           role="alert"
           className="mt-2 rounded-md bg-amber-50 p-2 text-amber-900 dark:bg-amber-950 dark:text-amber-100"
         >
-          {error}
+          {tMsg(error)}
         </p>
       )}
+
+      <div className="mt-2 flex items-center justify-between border-t border-neutral-200 pt-2 dark:border-neutral-700">
+        <span className="text-neutral-500">{t('Theme')}</span>
+        <ThemeSwitch />
+      </div>
     </main>
   );
+}
+
+const WIDTH_KEY = 'ss-last-width';
+function lastWidth(): number {
+  try {
+    return Number(localStorage.getItem(WIDTH_KEY)) || 1000;
+  } catch {
+    return 1000;
+  }
+}
+function rememberWidth(w: number) {
+  try {
+    localStorage.setItem(WIDTH_KEY, String(w));
+  } catch {
+    // A blocked storage only means the popup offers 1000 px next time.
+  }
 }
 
 /** One labelled row of segmented choices, the panel's way to show an option at a glance. */

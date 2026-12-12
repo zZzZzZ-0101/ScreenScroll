@@ -25,7 +25,7 @@ import { importImage } from '@/shared/import-image';
 import { importPdf } from '@/shared/import-pdf';
 import { CompareSheet } from './CompareSheet';
 import { MergeSheet } from './MergeSheet';
-import { t } from '@/shared/i18n';
+import { t, formatDate } from '@/shared/i18n';
 
 const KEEP: Array<[number, string]> = [
   [0, 'Until I delete them'],
@@ -498,7 +498,7 @@ function Row(p: {
     return () => URL.revokeObjectURL(url);
   }, [preview]);
   const title = session.title || session.url || t('Untitled capture');
-  const when = new Date(session.capturedAt).toLocaleString(undefined, {
+  const when = formatDate(session.capturedAt, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',

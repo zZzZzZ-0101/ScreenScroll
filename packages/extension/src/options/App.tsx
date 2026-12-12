@@ -1,4 +1,4 @@
-import { t, resolveLang, setLang } from '@/shared/i18n';
+import { t, resolveLang, setLang, tMsg } from '@/shared/i18n';
 import { RotateCcw, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { ensureDebuggerPermission, hasDebugger, shortcutsPageUrl } from '@/shared/capabilities';
@@ -50,7 +50,7 @@ export function App() {
     if (enablingQuiet || raisingSharp) {
       if (!debuggerAvailable) {
         setNote(t('Requires Chrome or Edge.'));
-        return;
+        return false;
       }
       const ok = await ensureDebuggerPermission();
       if (!ok) {
@@ -59,7 +59,7 @@ export function App() {
             ? t('Capturing in the background needs the permission; it stays on screen.')
             : t('Sharp capture needs the permission; it stays at Standard.'),
         );
-        return;
+        return false;
       }
     }
     setNote(null);
@@ -68,12 +68,17 @@ export function App() {
     const next = { ...s, ...patch };
     setS(next);
     void saveSettings(patch);
+    return true;
   };
   const resetAll = () => {
     setUndo({ settings: s, text: t('All settings are back to their defaults.') });
     setS(DEFAULT_SETTINGS);
     void saveSettings(DEFAULT_SETTINGS);
-    setTimeout(() => setUndo(null), 8000);
+  };
+  // A one-click change (Reset, Use recommended) keeps the old value one Undo away.
+  const applyWithUndo = (patch: Partial<Settings>, text: string) => {
+    const before = s;
+    void apply(patch).then((done) => done && setUndo({ settings: before, text }));
   };
   const changed = SETTINGS.filter((e) => e.get(s) !== defaultOf(e)).length;
 
@@ -117,6 +122,7 @@ export function App() {
                 settings={s}
                 debuggerAvailable={debuggerAvailable}
                 onChange={(p) => void apply(p)}
+                onOneClick={applyWithUndo}
               />
             ))}
             {section === 'Text recognition' && <OcrModelRow />}
@@ -178,7 +184,6 @@ export function App() {
                 setS(next);
                 await saveSettings(next);
                 setNote(null);
-                setTimeout(() => setUndo(null), 8000);
               } catch (err) {
                 setNote(err instanceof Error ? err.message : String(err));
               }
@@ -222,6 +227,15 @@ export function App() {
           >
             {t('Undo')}
           </button>
+          <button
+            type="button"
+            aria-label={t('Close')}
+            title={t('Close')}
+            className="opacity-70 hover:opacity-100"
+            onClick={() => setUndo(null)}
+          >
+            ×
+          </button>
         </div>
       )}
     </main>
@@ -264,9 +278,9 @@ function OcrModelRow() {
           <p className="font-medium">{t('Model: {name}', { name: e.name })}</p>
           <p className="text-[12px] text-neutral-500">
             {t('{languages}. {license}. Kept on this computer; downloaded once from {hosts} and checked (SHA-256).', {
-              languages: e.languages,
+              languages: tMsg(e.languages),
               license: e.license,
-              hosts: e.baseUrls.map((u) => new URL(u).host).join(' or '),
+              hosts: e.baseUrls.map((u) => new URL(u).host).join(' / '),
             })}
           </p>
         </div>
@@ -307,11 +321,13 @@ function Row({
   settings: s,
   debuggerAvailable,
   onChange,
+  onOneClick,
 }: {
   entry: SettingEntry;
   settings: Settings;
   debuggerAvailable: boolean;
   onChange: (patch: Partial<Settings>) => void;
+  onOneClick: (patch: Partial<Settings>, text: string) => void;
 }) {
   const value = e.get(s);
   const def = defaultOf(e);
@@ -333,16 +349,19 @@ function Row({
         </label>
         <p className="text-neutral-500">{t(e.help)}</p>
         <p className="pt-0.5 text-[12px] text-neutral-500">
-          {t('Default')}: {t(String(labelOf(e, def)))} · {t('Recommended')}:{' '}
-          {t(String(labelOf(e, e.recommended)))}
+          {t('Default: {value}', { value: t(String(labelOf(e, def))) })} ·{' '}
+          {t('Recommended: {value}', { value: t(String(labelOf(e, e.recommended))) })}
           {e.why ? ` — ${t(e.why)}` : ''}
+          {e.defaultWhy && def !== e.recommended ? ` ${t(e.defaultWhy)}` : ''}
           {value !== def && (
             <>
               {' · '}
               <button
                 type="button"
                 className="text-accent underline-offset-2 hover:underline"
-                onClick={() => set(def)}
+                onClick={() =>
+                  onOneClick(e.set(s, def), t('“{name}” is back to its default.', { name: t(e.label) }))
+                }
               >
                 {t('Reset')}
               </button>
@@ -354,7 +373,12 @@ function Row({
               <button
                 type="button"
                 className="text-accent underline-offset-2 hover:underline"
-                onClick={() => set(e.recommended)}
+                onClick={() =>
+                  onOneClick(
+                    e.set(s, e.recommended),
+                    t('“{name}” now uses the recommended value.', { name: t(e.label) }),
+                  )
+                }
               >
                 {t('Use recommended')}
               </button>

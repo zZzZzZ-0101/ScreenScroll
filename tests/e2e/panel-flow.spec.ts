@@ -124,14 +124,14 @@ test('panel: speed, sharpness and page width are one click, and the window narro
     panel.getByRole('radiogroup', { name: group }).getByRole('radio', { name });
   await expect(radio('Speed', 'Normal')).toBeChecked();
   await expect(radio('Sharpness', '1×')).toBeChecked();
-  await expect(radio('Page width', 'As shown')).toBeChecked();
+  await expect(radio('Page width', 'As it is')).toBeChecked();
   await expect(panel.getByTestId('width-note')).toHaveCount(0);
 
   await radio('Speed', 'Fast').click();
   await radio('Sharpness', '2×').click();
   await radio('Page width', '1000 px').click();
   await expect(panel.getByTestId('width-note')).toHaveText(
-    'The browser window narrows to 1000 px while capturing, then comes back.',
+    'The browser window narrows to 1000 px while capturing a full page or the visible area, then comes back.',
   );
   await panel.screenshot({ path: 'e2e-artifacts/panel-options.png' });
   const stored = await serviceWorker.evaluate(
@@ -140,7 +140,7 @@ test('panel: speed, sharpness and page width are one click, and the window narro
   expect(stored).toMatchObject({ speed: 'fast', resolution: 'high', width: 1000 });
   // And back; when permission is refused, Sharpness stays at Standard with an explanation.
   await radio('Sharpness', '1×').click();
-  await radio('Page width', 'As shown').click();
+  await radio('Page width', 'As it is').click();
   await expect(panel.getByTestId('width-note')).toHaveCount(0);
   await panel.evaluate(() => {
     chrome.permissions.request = async () => false;

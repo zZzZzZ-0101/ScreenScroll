@@ -27,7 +27,7 @@ export interface FilterInfo {
 export const FILTERS: readonly FilterInfo[] = [
   {
     id: 'original',
-    name: 'Original',
+    name: 'As captured',
     short: 'Exactly as captured',
     details: 'Keeps every pixel as the page showed it. Nothing is changed.',
     bestFor: 'Records and evidence, photos, design reviews, anything where colours matter.',

@@ -164,7 +164,7 @@ export function RedactCard(p: {
       ) : (
         <>
           <p className="pb-1 text-[12px] text-neutral-500">
-            {t('Found in the page text. Ticked ones are blurred and removed from the PDF.')}
+            {t('Found in the page text. Tick what to hide, then press the button below; hidden text also leaves the PDF.')}
           </p>
           <ul className="max-h-40 overflow-y-auto">
             {open.map((f) => (

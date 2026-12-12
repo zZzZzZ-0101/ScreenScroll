@@ -327,7 +327,7 @@ export default defineBackground(() => {
     if (!hasDebugger())
       return 'Capturing in the background requires Chrome or Edge; captured by scrolling instead.';
     if (!(await chrome.permissions.contains({ permissions: ['debugger'] })))
-      return 'Capturing in the background needs permission (choose “In background” in the panel again to allow it); captured by scrolling instead.';
+      return 'Capturing in the background needs permission (choose “Page stays still” in the panel again to allow it); captured by scrolling instead.';
     try {
       await chrome.debugger.attach({ tabId }, '1.3');
       quietTabs.set(sessionId, { tabId, scale });

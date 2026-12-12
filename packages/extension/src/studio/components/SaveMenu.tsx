@@ -6,19 +6,40 @@ export type ExportFormat = 'pdf' | 'pdf-long' | 'png' | 'jpeg' | 'webp' | 'long-
 
 type Item =
   | { kind: 'format'; format: ExportFormat; label: string }
-  | { kind: 'action'; id: 'copy' | 'copy-text' | 'print'; label: string; keys: string };
+  | {
+      kind: 'action';
+      id: 'copy' | 'copy-text' | 'print' | 'original-save' | 'original-copy';
+      label: string;
+      keys: string;
+    }
+  | { kind: 'separator' };
 
-const ITEMS: Item[] = [
-  { kind: 'format', format: 'pdf-long', label: 'PDF as one long page' },
-  { kind: 'format', format: 'png', label: 'Pages as PNG images (zip)' },
-  { kind: 'format', format: 'jpeg', label: 'Pages as JPEG images (zip)' },
-  { kind: 'format', format: 'webp', label: 'Pages as WebP images (zip)' },
-  { kind: 'format', format: 'long-png', label: 'One long image (PNG)' },
+const TEXT_AND_PRINT: Item[] = [
+  { kind: 'separator' },
   { kind: 'format', format: 'md', label: 'Text (Markdown)' },
   { kind: 'format', format: 'docx', label: 'Text (Word .docx)' },
   { kind: 'action', id: 'copy-text', label: 'Copy text', keys: '' },
-  { kind: 'action', id: 'copy', label: 'Copy this page', keys: 'Ctrl+Shift+C' },
+  { kind: 'separator' },
   { kind: 'action', id: 'print', label: 'Print', keys: 'Ctrl+P' },
+];
+
+/** In the PDF views: the pages, as pictures or one long picture, then text. */
+const PAGE_ITEMS: Item[] = [
+  { kind: 'format', format: 'png', label: 'Pages as PNG images (zip)' },
+  { kind: 'format', format: 'jpeg', label: 'Pages as JPEG images (zip)' },
+  { kind: 'format', format: 'webp', label: 'Pages as WebP images (zip)' },
+  { kind: 'format', format: 'long-png', label: 'One long image with marks (PNG)' },
+  { kind: 'action', id: 'copy', label: 'Copy this page', keys: 'Ctrl+Shift+C' },
+  ...TEXT_AND_PRINT,
+];
+
+/** In Original there are no pages: the image as taken first, as the view shows it. */
+const ORIGINAL_ITEMS: Item[] = [
+  { kind: 'action', id: 'original-save', label: 'Image as taken (PNG)', keys: '' },
+  { kind: 'action', id: 'original-copy', label: 'Copy image as taken', keys: '' },
+  { kind: 'format', format: 'long-png', label: 'One long image with marks (PNG)' },
+  { kind: 'format', format: 'png', label: 'Pages as PNG images (zip)' },
+  ...TEXT_AND_PRINT,
 ];
 
 /**
@@ -31,9 +52,20 @@ export function SaveMenu(p: {
   onCopy: () => void;
   onCopyText: () => void;
   onPrint: () => void;
-  /** The main button, when it isn't Save PDF (the Original view saves the image as taken). */
+  /** The main button, when it isn't a direct Save PDF (it opens the Save as PDF dialog). */
   primary?: { label: string; title: string; onClick: () => void };
+  /** In Original the menu leads with the image as taken. */
+  original?: boolean;
+  onOriginal?: (action: 'save' | 'copy') => void;
 }) {
+  const ITEMS = (p.original ? ORIGINAL_ITEMS : PAGE_ITEMS).filter(
+    (i): i is Exclude<Item, { kind: 'separator' }> => i.kind !== 'separator',
+  );
+  const breaks = new Set(
+    (p.original ? ORIGINAL_ITEMS : PAGE_ITEMS)
+      .map((item, i, all) => (item.kind === 'separator' ? all.slice(0, i).filter((x) => x.kind !== 'separator').length : -1))
+      .filter((n) => n >= 0),
+  );
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const items = useRef<Array<HTMLButtonElement | null>>([]);
@@ -48,9 +80,11 @@ export function SaveMenu(p: {
     return () => removeEventListener('pointerdown', away);
   }, [open]);
 
-  const choose = (item: Item) => {
+  const choose = (item: Exclude<Item, { kind: 'separator' }>) => {
     setOpen(false);
     if (item.kind === 'format') p.onExport(item.format);
+    else if (item.id === 'original-save') p.onOriginal?.('save');
+    else if (item.id === 'original-copy') p.onOriginal?.('copy');
     else if (item.id === 'copy') p.onCopy();
     else if (item.id === 'copy-text') p.onCopyText();
     else p.onPrint();
@@ -98,7 +132,7 @@ export function SaveMenu(p: {
         >
           {ITEMS.map((item, i) => (
             <div key={item.label}>
-              {i === 5 && (
+              {breaks.has(i) && (
                 <div
                   role="separator"
                   className="my-1 border-t border-neutral-200 dark:border-neutral-700"

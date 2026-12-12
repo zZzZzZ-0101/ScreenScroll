@@ -54,4 +54,4 @@ pnpm fixtures     # serve packages/fixtures/pages on localhost:5177 (+ :5178 for
 
 - TypeScript strict, no `any` in `core`. Named exports. Small modules.
 - UI copy is short and plain. No exclamation marks, no marketing.
-- Comments explain *why*, not *what*.
+- Comments explain _why_, not _what_.

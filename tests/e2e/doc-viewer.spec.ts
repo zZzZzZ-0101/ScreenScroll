@@ -1,6 +1,6 @@
 import { createCanvas } from '@napi-rs/canvas';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { expect, test, FIXTURES } from './fixtures';
+import { expect, test, FIXTURES, savePdf } from './fixtures';
 
 const STANDARD_FONTS = new URL('../../node_modules/pdfjs-dist/standard_fonts/', import.meta.url)
   .pathname;
@@ -91,7 +91,7 @@ test('a document viewer: one PDF page per document page, cropped to the page', a
 
   // The PDF: six pages, each showing one whole sheet and none of the dark background.
   const dl = studio.waitForEvent('download');
-  await studio.getByRole('button', { name: 'Save PDF' }).click();
+  await savePdf(studio);
   const bytes = new Uint8Array(readFileSync(await (await dl).path()));
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const pdf = await pdfjs.getDocument({ data: bytes.slice(), standardFontDataUrl: STANDARD_FONTS })
@@ -152,7 +152,7 @@ test('a document viewer: one PDF page per document page, cropped to the page', a
   expect(await text1(bytes)).toContain('Page 5 of 12');
   await numbers.getByRole('checkbox', { name: 'Number from 1' }).check();
   const dl2 = studio.waitForEvent('download');
-  await studio.getByRole('button', { name: 'Save PDF' }).click();
+  await savePdf(studio);
   const renumbered = new Uint8Array(readFileSync(await (await dl2).path()));
   expect(await text1(renumbered)).not.toContain('Page 5 of 12');
   {
@@ -171,7 +171,7 @@ test('a document viewer: one PDF page per document page, cropped to the page', a
   expect(await text1(renumbered)).toContain('Answer Scheme');
   await running.getByRole('checkbox', { name: 'Hide headers and footers' }).check();
   const dl3 = studio.waitForEvent('download');
-  await studio.getByRole('button', { name: 'Save PDF' }).click();
+  await savePdf(studio);
   const noHeader = new Uint8Array(readFileSync(await (await dl3).path()));
   expect(await text1(noHeader)).not.toContain('Answer Scheme');
   await running.getByRole('checkbox', { name: 'Hide headers and footers' }).uncheck();

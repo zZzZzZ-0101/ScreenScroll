@@ -51,7 +51,8 @@ const CSS = `
   .tb button:focus-visible { outline: 2px solid ${ACCENT}; }
   .tb button[aria-pressed="true"] { background: ${ACCENT}; color: #fff; }
   .tb button:disabled { opacity: .35; cursor: default; }
-  .tb button.cancel { color: #d93025; } .tb button.done { color: ${ACCENT}; }
+  .tb button.done { color: ${ACCENT}; }
+  .tb button.wide { width: auto; padding: 0 8px; display: flex; gap: 4px; font: 500 12px/1 system-ui, sans-serif; }
   .tb svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2;
     stroke-linecap: round; stroke-linejoin: round; }
   .tb .sep { width: 1px; height: 20px; background: #dadce0; margin: 0 3px; }
@@ -101,7 +102,7 @@ export function pickArea(): Promise<AreaResult | null> {
     const hint = ui.hint(() => finish(null));
     const tb = ui.el('div', 'tb');
     tb.setAttribute('role', 'toolbar');
-    tb.setAttribute('aria-label', 'Area capture');
+    tb.setAttribute('aria-label', t('Area capture'));
     tb.style.display = 'none';
 
     let target: Target | null = null;
@@ -121,12 +122,21 @@ export function pickArea(): Promise<AreaResult | null> {
     let raf = 0;
     let seq = 0;
 
-    const button = (name: string, label: string, onClick: () => void, cls = '') => {
-      const b = ui.el('button', cls, tb);
+    /** `text`: a visible word next to the icon, for the actions that end the capture. */
+    const button = (
+      name: string,
+      english: string,
+      onClick: () => void,
+      cls = '',
+      text?: string,
+    ) => {
+      const label = t(english);
+      const b = ui.el('button', text ? `${cls} wide`.trim() : cls, tb);
       b.type = 'button';
       b.title = label;
       b.setAttribute('aria-label', label.replace(/ \(.*\)$/, ''));
       b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+      if (text) b.append(document.createTextNode(t(text)));
       b.addEventListener('click', (e) => {
         e.stopPropagation();
         onClick();
@@ -141,26 +151,26 @@ export function pickArea(): Promise<AreaResult | null> {
         ['text', 'Text (T)'],
         ['pixelate', 'Mosaic: hide what is under it (M)'],
       ] as const
-    ).map(([t, label]) => {
-      const b = button(t, label, () => setTool(tool === t ? null : t));
+    ).map(([name, label]) => {
+      const b = button(name, label, () => setTool(tool === name ? null : name));
       b.setAttribute('aria-pressed', 'false');
-      return [t, b] as const;
+      return [name, b] as const;
     });
     sep();
     const undoBtn = button('undo', 'Undo (Ctrl+Z)', () => undo());
     sep();
     button('long', 'Extend to the end of the page; drag the bottom edge to adjust', () => extend());
     sep();
-    button('copy', 'Copy as image (Ctrl+C)', () => done('copy'));
-    button('pdf', 'Save as PDF (Ctrl+S)', () => done('pdf'));
-    sep();
-    button('cancel', 'Cancel (Esc)', () => finish(null), 'cancel');
-    button('done', 'Capture and review (Enter)', () => done('studio'), 'done');
+    // The ways to finish, named in words (icons alone were hard to tell apart). Cancel is in
+    // the hint bar above, with Esc.
+    button('copy', 'Copy as image (Ctrl+C)', () => done('copy'), '', 'Copy');
+    button('pdf', 'Save as PDF (Ctrl+S)', () => done('pdf'), '', 'PDF');
+    button('done', 'Capture and review (Enter)', () => done('studio'), 'done', 'Capture');
 
-    const setTool = (t: MarkTool | null) => {
+    const setTool = (next: MarkTool | null) => {
       commitText();
-      tool = t;
-      for (const [name, b] of toolButtons) b.setAttribute('aria-pressed', String(name === t));
+      tool = next;
+      for (const [name, b] of toolButtons) b.setAttribute('aria-pressed', String(name === next));
       render();
     };
 
@@ -223,8 +233,8 @@ export function pickArea(): Promise<AreaResult | null> {
       tb.style.top = `${y}px`;
       hint.set(
         tool
-          ? 'Draw on the area · press the tool again to stop drawing · Press Esc to cancel'
-          : 'Drag to move · drag the edges to resize · Enter to capture · Press Esc to cancel',
+          ? t('Draw on the area · press the tool again to stop drawing · Press Esc to cancel')
+          : t('Drag to move · drag the edges to resize · Enter to capture · Press Esc to cancel'),
       );
     };
 
@@ -529,6 +539,6 @@ export function pickArea(): Promise<AreaResult | null> {
       ArrowDown: (e) => (editing ? false : nudge(0, 1, e)),
       ...Object.fromEntries(['z', 'c', 's', 'r', 'a', 't', 'm'].map((k) => [k, key(k)])),
     });
-    hint.set(t('Drag to select an area · Press Esc to cancel'));
+    hint.set(t('Drag to select an area; drag past the edge to keep scrolling · Press Esc to cancel'));
   });
 }

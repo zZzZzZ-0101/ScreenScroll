@@ -1,4 +1,10 @@
-import { test as base, chromium, type BrowserContext, type Worker } from '@playwright/test';
+import {
+  test as base,
+  chromium,
+  type BrowserContext,
+  type Page,
+  type Worker,
+} from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
 export const EXTENSION_PATH = fileURLToPath(
@@ -67,3 +73,15 @@ export const test = base.extend<ExtFixtures & ExtOptions>({
 });
 
 export const expect = test.expect;
+
+/**
+ * Saves the PDF the way a user does: the header's Save as PDF… opens the dialog, whose Save
+ * writes it (as pages, unless One long page was chosen there before).
+ */
+export async function savePdf(studio: Page): Promise<void> {
+  await studio.getByRole('button', { name: 'Save as PDF…' }).click();
+  await studio
+    .getByTestId('save-pdf-dialog')
+    .getByRole('button', { name: 'Save', exact: true })
+    .click();
+}
