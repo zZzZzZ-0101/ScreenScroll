@@ -1,3 +1,4 @@
+import { Copy, FileText, ImageDown, Printer } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { t } from '@/shared/i18n';
 import { composePage } from '@/studio/engine/compose';
@@ -114,53 +115,70 @@ function RawTile(p: {
 }
 
 /**
- * The side panel next to the original: what it is, how to keep it as it is, and where the
- * rest of ScreenScroll is (pages for printing, marks), one step each.
+ * The side panel next to the original, like FireShot's capture page: the outputs first
+ * (Save as PDF opens its options; the image, copy and print are one click), then the ways
+ * to change things, each one step away.
  */
 export function OriginalPanel(p: {
   width: number;
   height: number;
   dpr: number;
   busy: boolean;
+  onSavePdf: () => void;
   onSaveImage: () => void;
   onCopy: () => void;
+  onPrint: () => void;
   onPages: () => void;
   onMarkup: () => void;
 }) {
   const px = (v: number) => Math.round(v * p.dpr).toLocaleString('en-US');
-  const button =
-    'w-full rounded-md border border-neutral-300 px-3 py-1.5 text-left hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50 dark:border-neutral-700 dark:hover:bg-neutral-800';
+  const action =
+    'flex w-full items-center gap-2.5 rounded-md border border-neutral-300 px-3 py-2 text-left hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50 dark:border-neutral-700 dark:hover:bg-neutral-800';
+  const edit =
+    'w-full rounded-md px-3 py-1.5 text-left hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-accent dark:hover:bg-neutral-800';
   return (
     <aside className="p-3 text-[13px]" aria-label={t('Original')} data-testid="original-panel">
       <h2 className="font-semibold">{t('Your capture, exactly as taken')}</h2>
       <p className="pb-3 text-[12px] text-neutral-500">
         {t('{w} × {h} px · nothing cropped, split or changed', { w: px(p.width), h: px(p.height) })}
       </p>
+      <h3 className="pb-1 text-[12px] font-medium text-neutral-500 uppercase">{t('Save')}</h3>
       <div className="space-y-1.5">
         <button
           type="button"
           disabled={p.busy}
-          onClick={p.onSaveImage}
-          className="w-full rounded-md bg-accent px-3 py-1.5 text-left font-medium text-white hover:bg-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
+          onClick={p.onSavePdf}
+          className="flex w-full items-center gap-2.5 rounded-md bg-accent px-3 py-2 text-left font-medium text-white hover:bg-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
         >
-          {t('Save image (PNG)')}
+          <FileText aria-hidden size={16} />
+          <span className="flex-1">{t('Save as PDF…')}</span>
+          <kbd className="text-[11px] font-normal opacity-80">Ctrl+S</kbd>
         </button>
-        <button type="button" disabled={p.busy} onClick={p.onCopy} className={button}>
-          {t('Copy image')}
+        <button type="button" disabled={p.busy} onClick={p.onSaveImage} className={action}>
+          <ImageDown aria-hidden size={16} className="text-accent" />
+          {t('Save as image (PNG)')}
+        </button>
+        <button type="button" disabled={p.busy} onClick={p.onCopy} className={action}>
+          <Copy aria-hidden size={16} className="text-accent" />
+          {t('Copy to clipboard')}
+        </button>
+        <button type="button" disabled={p.busy} onClick={p.onPrint} className={action}>
+          <Printer aria-hidden size={16} className="text-accent" />
+          {t('Print')}
         </button>
       </div>
-      <h3 className="pt-4 pb-1 font-medium">{t('Want more?')}</h3>
-      <div className="space-y-1.5">
-        <button type="button" onClick={p.onPages} className={button}>
-          <span className="block">{t('Make a PDF for reading or printing →')}</span>
-          <span className="block text-[12px] text-neutral-500">
-            {t('Pages that never cut a line of text, searchable, with the suggestions')}
-          </span>
-        </button>
-        <button type="button" onClick={p.onMarkup} className={button}>
+      <h3 className="pt-4 pb-1 text-[12px] font-medium text-neutral-500 uppercase">{t('Edit')}</h3>
+      <div>
+        <button type="button" onClick={p.onMarkup} className={edit}>
           <span className="block">{t('Mark up →')}</span>
           <span className="block text-[12px] text-neutral-500">
             {t('Arrows, boxes, text, blur private details, crop')}
+          </span>
+        </button>
+        <button type="button" onClick={p.onPages} className={edit}>
+          <span className="block">{t('Adjust the PDF’s pages →')}</span>
+          <span className="block text-[12px] text-neutral-500">
+            {t('Paper, page breaks, suggestions, header and footer, watermark')}
           </span>
         </button>
       </div>

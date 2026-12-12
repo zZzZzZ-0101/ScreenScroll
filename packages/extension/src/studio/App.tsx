@@ -87,6 +87,7 @@ import type { Theme } from '@/shared/settings';
 import { BreaksPanel, PagesPanel } from './components/Panel';
 import { DetailsPanel } from './components/DetailsPanel';
 import { OriginalPanel, OriginalView } from './components/OriginalView';
+import { SavePdfDialog } from './components/SavePdfDialog';
 import { Shortcuts } from './components/Shortcuts';
 import { buildDetails } from '@/studio/engine/details';
 import { DEFAULT_ENGINE, pagesNeedingOcr } from '@screenscroll/core/ocr';
@@ -684,6 +685,8 @@ export function App() {
   }, []);
   const [showDetails, setShowDetails] = useState(() => readPref('sp.details', false));
   const [showShortcuts, setShowShortcuts] = useState(false);
+  // FireShot-style Save as PDF options, opened from the capture as taken.
+  const [showSavePdf, setShowSavePdf] = useState(false);
   useEffect(() => writePref('sp.details', showDetails), [showDetails]);
   const details = useMemo(
     () =>
@@ -1127,6 +1130,8 @@ export function App() {
   // Keyboard (UI §3).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // A dialog (Save as PDF, shortcuts) has the keyboard: nothing acts on the capture behind.
+      if (document.querySelector('[aria-modal="true"]')) return;
       const mod = e.ctrlKey || e.metaKey;
       const key = e.key.toLowerCase();
       if (mod && key === 'f' && (view === 'pages' || view === 'markup')) {
@@ -1195,7 +1200,7 @@ export function App() {
       } else if (mod && e.key.toLowerCase() === 's') {
         e.preventDefault();
         // The main button's action: the image as taken in Original, the PDF elsewhere.
-        if (view === 'original') void doOriginal('save');
+        if (view === 'original') setShowSavePdf(true);
         else void doExport('pdf');
       } else if (mod && e.shiftKey && e.key.toLowerCase() === 'c') {
         e.preventDefault();
@@ -1314,8 +1319,10 @@ export function App() {
         height={activeSession.height}
         dpr={activeSession.dpr}
         busy={!!busy}
+        onSavePdf={() => setShowSavePdf(true)}
         onSaveImage={() => void doOriginal('save')}
         onCopy={() => void doOriginal('copy')}
+        onPrint={() => void doPrint()}
         onPages={() => setView('pages')}
         onMarkup={() => setView('markup')}
       />
@@ -1610,9 +1617,9 @@ export function App() {
             primary={
               view === 'original'
                 ? {
-                    label: t('Save image'),
-                    title: t('Save the capture as taken, as one PNG (Ctrl+S)'),
-                    onClick: () => void doOriginal('save'),
+                    label: t('Save PDF…'),
+                    title: t('Save as PDF: pages or one long page (Ctrl+S)'),
+                    onClick: () => setShowSavePdf(true),
                   }
                 : undefined
             }
@@ -1851,6 +1858,28 @@ export function App() {
         </div>
       )}
       {showShortcuts && <Shortcuts onClose={() => setShowShortcuts(false)} />}
+      {showSavePdf && result.ok && (
+        <SavePdfDialog
+          settings={settings}
+          onSettings={updateSettings}
+          pages={slices.length}
+          estimate={estimate}
+          size={{
+            w: Math.round(activeSession.width * activeSession.dpr),
+            h: Math.round(activeSession.height * activeSession.dpr),
+          }}
+          busy={!!busy}
+          onSave={(layout) => {
+            setShowSavePdf(false);
+            void doExport(layout === 'long' ? 'pdf-long' : 'pdf');
+          }}
+          onAdjust={() => {
+            setShowSavePdf(false);
+            setView('pages');
+          }}
+          onClose={() => setShowSavePdf(false)}
+        />
+      )}
     </div>
   );
 }

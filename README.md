@@ -30,12 +30,15 @@ pnpm dist     # builds and refreshes extension/
 ## Use it
 
 1. **Click the ScreenScroll icon.** The panel opens: **Capture full page**, or pick another way: Visible, **Area** (box with handles and a toolbar: box, arrow, text, mosaic, copy, PDF), **Line to line** (click a first line, scroll, click a last line), Element, or a scrolling Panel. Timer, paper and "after capture" are there too. While it captures, a bar at the bottom always shows how to stop: **Esc** or Cancel keeps nothing, **Stop here** keeps what was captured.
-2. **The Studio opens on your capture exactly as taken**, like any screenshot tool: one long picture, nothing cropped, split or changed. **Save image** (Ctrl+S) or **Copy image** keeps it as it is. Everything else is a layer you open on purpose:
+2. **The Studio opens on your capture exactly as taken**, like any screenshot tool: one long picture, nothing cropped, split or changed. Next to it, as in FireShot, the outputs come first:
+   - **Save as PDF…** (Ctrl+S) asks only what a PDF needs: **Pages** for reading and printing (paper, orientation; breaks fall between lines, never through text) or **One long page** (the whole capture, no breaks); searchable text, links and bookmarks; and shows what will be saved ("4 pages · A4 portrait · about 1.4 MB").
+   - **Save as image (PNG)**, **Copy to clipboard**, **Print**.
+3. Change things only if you want to, each a layer of its own:
    - **Mark up**: arrows, boxes, text, numbers, mosaic and blur, crop; find and hide personal details.
-   - **PDF → Pages**: paper and orientation, how the breaks are chosen, the suggestions ScreenScroll noticed (document pages, small text, pages without text), folded to one line each; **Page look** (filter, header and footer, watermark) and **More options** below.
+   - **PDF → Pages**: paper and orientation, how the breaks are chosen, the suggestions ScreenScroll noticed (document pages, small text, pages without text), folded to one line each; **Page look** (filter, header and footer, watermark) and **More options** below. Save PDF there saves straight away.
    - **PDF → Breaks**: drag, add or remove each page break.
-     The capture as taken never changes: **Original** always shows it. Settings → "The Studio opens on" can open on Pages instead.
-3. **Save PDF** (from the PDF layer). The arrow next to it has the other outputs (images, one long page, text, copy, print).
+
+   The capture as taken never changes: **Original** always shows it. Settings → "The Studio opens on" can open on Pages instead.
 
 **Saved captures** (in the panel) lists what is kept on this computer, with sizes: reopen, delete one, several or all for good, or auto-delete after some days. Keys: Alt+Shift+P / V / S / E (full page / visible / selection / element).
 
