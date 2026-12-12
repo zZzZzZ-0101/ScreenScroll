@@ -22,7 +22,6 @@ export const ZH_CN: Record<string, string> = {
   Auto: '自动',
   all: '全部',
   Details: '详情',
-  'Details: every number and how it was calculated (I)': '详情：每个数字及其算法 (I)',
   Hide: '隐藏',
   Allow: '允许',
   Mode: '模式',
@@ -45,7 +44,6 @@ export const ZH_CN: Record<string, string> = {
   '{n} note': '{n} 条提示',
   '{n} notes': '{n} 条提示',
   '{n} seconds': '{n} 秒',
-  'not used': '未使用',
 
   // Toolbar panel
   Theme: '主题',
@@ -122,7 +120,6 @@ export const ZH_CN: Record<string, string> = {
   'Every break falls between lines or blocks. Nothing needs a look.':
     '每个分页都落在行与行或段与段之间，没有需要检查的。',
   'Document pages': '文档页面',
-  'Ways to read the pages': '页面识别方案',
   'Found from the gaps': '按页间空隙识别',
   'A4 pages': 'A4 页面',
   'Letter pages': 'Letter 页面',
@@ -131,14 +128,10 @@ export const ZH_CN: Record<string, string> = {
   '16:9 slides': '16:9 幻灯片',
   '4:3 slides': '4:3 幻灯片',
   'Set by hand': '手动设置',
-  'One PDF page per document page': '每个文档页面对应一页 PDF',
-  'Edit pages': '编辑页面',
   'CSS px of the capture. The pages update as you change a number.':
     '单位是截图的 CSS 像素。改动数字时页面会立即更新。',
-  'Back to automatic': '恢复自动',
   Automatic: '自动',
   'found from the gaps': '按页间空白识别',
-  'no document pages': '不分文档页',
   'A document? Set its pages by hand': '是文档？手动设置页面',
   'Text prints at {pt}': '正文印出来约 {pt}',
   'Text prints at {pt}: small': '正文印出来约 {pt}：偏小',
@@ -262,9 +255,6 @@ export const ZH_CN: Record<string, string> = {
   'Space around the content on every page.': '每页内容四周的留白。',
   'Fewer pages fills each page fully; cleaner breaks prefers the end of a section or paragraph.':
     '页数更少：每页尽量填满；分页更干净：优先在章节或段落结尾分页。',
-  'Document viewers: one PDF page per document page': '文档查看器：每个文档页面对应一页 PDF',
-  'In Google Drive, Docs, Office or PDF previews, keep the document’s own pages, cropped, instead of choosing new breaks.':
-    '在 Google Drive、Docs、Office 或 PDF 预览中，保留文档自己的页面（裁掉背景），而不是重新分页。',
   'PDF quality': 'PDF 质量',
   '300 dpi is what printers resolve; more only makes the file bigger. Best or Lossless to keep every captured pixel.':
     '打印机能分辨约 300 dpi，再高只会让文件变大。要保留每个像素请选“最佳”或“无损”。',
@@ -304,15 +294,12 @@ export const ZH_CN: Record<string, string> = {
   简体中文: '简体中文',
   'Light, dark, or the same as your system.': '浅色、深色，或跟随系统。',
   // Built from data (speeds, papers, quality presets, filters)
-  "Time per screen. Careful waits longer for slow pictures (700 ms a screen); Normal 550 ms; Fast 505 ms, the most the browser allows, and may miss pictures that load late.": "每屏的等待时间。仔细：为加载慢的图片多等一会儿（每屏 700 ms）；正常 550 ms；快速 505 ms，是浏览器允许的最快速度，可能漏掉加载较晚的图片。",
   "Letter": "Letter",
   "Legal": "Legal",
   "Tabloid": "Tabloid",
-  "Compact: Smallest file that still reads and prints well: text at 150 dpi stays sharp. Balanced: Print resolution (300 dpi, the usual print standard); photos as JPEG 90. Best: Every captured pixel; photos as JPEG 95, text as PNG. Lossless: Exactly the captured pixels, PNG throughout. Largest file.": "紧凑：仍然清晰可读、可打印的最小文件，文字按 150 dpi 保持锐利。均衡：打印分辨率（300 dpi，常用打印标准）；照片用 JPEG 90。最佳：保留每个截取的像素；照片用 JPEG 95，文字用 PNG。无损：完全保留截取的像素，全部用 PNG。文件最大。",
   "Compact": "紧凑",
   "Best": "最佳",
   "Lossless": "无损",
-  "Original: exactly as captured. Enhanced: whiter background, darker text. Sharper text: crisper small print. Greyscale: shades of grey. Black & white: pure black text on white, for printing. Ink saver: dark backgrounds turned light.": "原图：和截取时完全一样。增强：背景更白、文字更黑。文字锐化：小字更清晰。灰度：只有灰色调。黑白：白底纯黑字，适合打印。省墨：深色背景变浅。",
   "Original": "原图",
   "Enhanced": "增强",
   "Sharper text": "文字锐化",
@@ -337,8 +324,6 @@ export const ZH_CN: Record<string, string> = {
   "Fit width": "适合宽度",
   "The breaks follow the document’s own pages, outlined on the strip. Drag a page’s top or bottom edge to set the page height and gap, its sides to set the width; the magnifier shows the exact row.":
     "分页按文档自己的页面来，长条上用框标出。拖动页面的上下边可调页高和页间距，拖动左右边可调宽度；放大镜会显示精确到行的位置。",
-  "To place breaks yourself instead, turn off “One PDF page per document page” in Pages.":
-    "如果想自己放置分页，请在“页面”中关闭“每个文档页面对应一页 PDF”。",
   "As the original": "和原件一样",
   "No margins, no page labels, and the paper that matches the page’s shape.": "无页边距、无页眉页脚，纸张按页面形状匹配。",
   "Document pages as the original": "文档页面和原件一样",
@@ -770,7 +755,6 @@ export const ZH_CN: Record<string, string> = {
   'Zoom in, out, fit': '放大、缩小、适合页面',
   'Remove the selected mark': '删除选中的标注',
   Deselect: '取消选中',
-  'Keyboard shortcuts (?)': '快捷键 (?)',
   'Starting a capture: Alt+Shift+P (full page), V (visible), S (selection), E (element); change them in the browser’s extension shortcuts.':
     '开始截图：Alt+Shift+P（整页）、V（可见区域）、S（选区）、E（元素）；可在浏览器的扩展快捷键中修改。',
   "Copied as an image": "已复制为图片",
@@ -799,4 +783,7 @@ export const ZH_CN: Record<string, string> = {
   "Page look": "页面外观",
   "filter, header and footer, watermark": "滤镜、页眉页脚、水印",
   "Filter, header and footer, and watermark are in PDF → Pages → Page look.": "滤镜、页眉页脚和水印在 PDF → 页面 → 页面外观 里。",
+  "Time per screen. Careful waits longer for slow pictures (700 ms a screen); Normal 550 ms; Fast 505 ms, the most the browser allows, and may miss pictures that load late.": "每屏的等待时间。仔细：为加载慢的图片多等一会儿（每屏 700 ms）；正常 550 ms；快速 505 ms，是浏览器允许的最快速度，可能漏掉加载较晚的图片。",
+  "Compact: Smallest file that still reads and prints well: text at 150 dpi stays sharp. Balanced: Print resolution (300 dpi, the usual print standard); photos as JPEG 90. Best: Every captured pixel; photos as JPEG 95, text as PNG. Lossless: Exactly the captured pixels, PNG throughout. Largest file.": "紧凑：仍然清晰可读、可打印的最小文件，文字按 150 dpi 保持锐利。均衡：打印分辨率（300 dpi，常用打印标准）；照片用 JPEG 90。最佳：保留每个截取的像素；照片用 JPEG 95，文字用 PNG。无损：完全保留截取的像素，全部用 PNG。文件最大。",
+  "Original: exactly as captured. Enhanced: whiter background, darker text. Sharper text: crisper small print. Greyscale: shades of grey. Black & white: pure black text on white, for printing. Ink saver: dark backgrounds turned light.": "原图：和截取时完全一样。增强：背景更白、文字更黑。文字锐化：小字更清晰。灰度：只有灰色调。黑白：白底纯黑字，适合打印。省墨：深色背景变浅。",
 };

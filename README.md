@@ -34,7 +34,7 @@ pnpm dist     # builds and refreshes extension/
    - **Mark up**: arrows, boxes, text, numbers, mosaic and blur, crop; find and hide personal details.
    - **PDF → Pages**: paper and orientation, how the breaks are chosen, the suggestions ScreenScroll noticed (document pages, small text, pages without text), folded to one line each; **Page look** (filter, header and footer, watermark) and **More options** below.
    - **PDF → Breaks**: drag, add or remove each page break.
-   The capture as taken never changes: **Original** always shows it. Settings → "The Studio opens on" can open on Pages instead.
+     The capture as taken never changes: **Original** always shows it. Settings → "The Studio opens on" can open on Pages instead.
 3. **Save PDF** (from the PDF layer). The arrow next to it has the other outputs (images, one long page, text, copy, print).
 
 **Saved captures** (in the panel) lists what is kept on this computer, with sizes: reopen, delete one, several or all for good, or auto-delete after some days. Keys: Alt+Shift+P / V / S / E (full page / visible / selection / element).

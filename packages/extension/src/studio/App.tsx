@@ -300,7 +300,7 @@ export function App() {
     ],
   );
 
-  // Projects are saved as they change, so they can be re-edited later (TODO M4).
+  // Projects are saved as they change, so they can be re-edited later.
   const loaded = useRef<Project | null>(null);
   useEffect(() => {
     if (!session) return;
