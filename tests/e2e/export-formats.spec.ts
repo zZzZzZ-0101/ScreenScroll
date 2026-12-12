@@ -22,7 +22,9 @@ test('export formats: PNG pages zip, one long PDF page, long PNG', async ({
     ).__spTest.capture(tab!.id!);
   }, url);
   const studio = await studioPromise;
-  await expect(studio.getByRole('button', { name: 'Save PDF' })).toBeVisible({ timeout: 60_000 });
+  await expect(studio.getByRole('button', { name: 'Save as PDF…' })).toBeVisible({
+    timeout: 60_000,
+  });
   const pages = await studio.evaluate(
     () => (window as unknown as { __spStudio: { slices(): unknown[] } }).__spStudio.slices().length,
   );
@@ -40,11 +42,17 @@ test('export formats: PNG pages zip, one long PDF page, long PNG', async ({
   expect(names[0]).toMatch(/^Article fixture_.*-1\.png$/);
   for (const n of names) expect(Buffer.from(zip[n]!.subarray(1, 4)).toString()).toBe('PNG');
 
-  const long = await PDFDocument.load(new Uint8Array(await save('PDF as one long page')));
+  // One long page is a layout in the Save as PDF dialog.
+  const longDl = studio.waitForEvent('download', { timeout: 60_000 });
+  await studio.getByRole('button', { name: 'Save as PDF…' }).click();
+  const dialog = studio.getByTestId('save-pdf-dialog');
+  await dialog.getByRole('radio', { name: /^One long page/ }).click();
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  const long = await PDFDocument.load(new Uint8Array(readFileSync(await (await longDl).path())));
   expect(long.getPageCount()).toBe(1);
   expect(long.getPage(0).getHeight()).toBeGreaterThan(842 * 2);
 
-  const png = await save('One long image (PNG)');
+  const png = await save('One long image with marks (PNG)');
   expect(png.subarray(1, 4).toString()).toBe('PNG');
   // Height from the IHDR chunk: the whole capture, in one part for this page.
   const height = png.readUInt32BE(20);

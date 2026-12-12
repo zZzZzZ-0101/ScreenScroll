@@ -1,10 +1,39 @@
 import { PAPERS, type PaperId } from '@screenscroll/core';
-import { FileText, RectangleHorizontal, RectangleVertical, ScrollText, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  FileText,
+  RectangleHorizontal,
+  RectangleVertical,
+  ScrollText,
+  X,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { t } from '@/shared/i18n';
 import type { Settings } from '@/shared/settings';
 
 export type PdfLayout = 'pages' | 'long';
+
+/** Something to look at before saving, and where to fix it. */
+export interface SaveIssue {
+  text: string;
+  action?: { label: string; run: () => void };
+}
+
+const LAYOUT_KEY = 'ss-pdf-layout';
+function readLayout(): PdfLayout {
+  try {
+    return localStorage.getItem(LAYOUT_KEY) === 'long' ? 'long' : 'pages';
+  } catch {
+    return 'pages';
+  }
+}
+function writeLayout(l: PdfLayout) {
+  try {
+    localStorage.setItem(LAYOUT_KEY, l);
+  } catch {
+    // Without storage the dialog starts on Pages next time.
+  }
+}
 
 /**
  * Save as PDF, in one place (user, 2026-12-12: "首先考虑pdf保存，借鉴fireshot等软件的ui"):
@@ -20,12 +49,22 @@ export function SavePdfDialog(p: {
   estimate: number | null;
   /** Width × height of the capture, device px, for the one-long-page summary. */
   size: { w: number; h: number };
+  /** What to look at first (rule 7: never fail silently, least of all where people save). */
+  issues: SaveIssue[];
+  /** What the PDF carries beyond the capture: marks, filter, watermark, crop. */
+  applied: string[];
+  /** The file name the PDF will get, from the template in settings. */
+  filename: string;
   busy: boolean;
   onSave: (layout: PdfLayout) => void;
   onAdjust: () => void;
   onClose: () => void;
 }) {
-  const [layout, setLayout] = useState<PdfLayout>('pages');
+  const [layout, setLayoutState] = useState<PdfLayout>(readLayout);
+  const setLayout = (l: PdfLayout) => {
+    setLayoutState(l);
+    writeLayout(l);
+  };
   const save = useRef<HTMLButtonElement>(null);
   useEffect(() => save.current?.focus(), []);
   const page = p.settings.page;
@@ -102,7 +141,7 @@ export function SavePdfDialog(p: {
           >
             <FileText aria-hidden size={22} className="mt-0.5 shrink-0 text-accent" />
             <span>
-              <span className="block font-medium">{t('Pages')}</span>
+              <span className="block font-medium">{t('Pages, like a document')}</span>
               <span className="block text-[12px] text-neutral-500">
                 {t('For reading and printing. Breaks fall between lines, never through text.')}
               </span>
@@ -162,6 +201,34 @@ export function SavePdfDialog(p: {
           </button>
         </div>
 
+        {p.issues.length > 0 && (
+          <div
+            className="mt-3 rounded-md border border-amber-300 bg-amber-50 p-2 text-[12px] dark:border-amber-700 dark:bg-amber-950"
+            data-testid="save-pdf-issues"
+          >
+            <p className="flex items-center gap-1 pb-1 font-medium">
+              <AlertTriangle aria-hidden size={14} className="text-amber-600" />
+              {t(p.issues.length === 1 ? 'Before you save: {n} thing to check' : 'Before you save: {n} things to check', { n: p.issues.length })}
+            </p>
+            <ul className="space-y-1">
+              {p.issues.map((issue, i) => (
+                <li key={i} className="flex items-baseline justify-between gap-2">
+                  <span>{issue.text}</span>
+                  {issue.action && (
+                    <button
+                      type="button"
+                      onClick={issue.action.run}
+                      className="shrink-0 text-accent underline-offset-2 hover:underline"
+                    >
+                      {issue.action.label}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         <fieldset className="mt-3 border-t border-neutral-200 pt-2 dark:border-neutral-800">
           <legend className="sr-only">{t('Keep in the PDF')}</legend>
           <div className="flex flex-wrap gap-x-4">
@@ -173,6 +240,14 @@ export function SavePdfDialog(p: {
 
         <p className="mt-3 rounded-md bg-neutral-50 px-3 py-2 dark:bg-neutral-800" data-testid="save-pdf-summary">
           {summary}
+          {p.applied.length > 0 && (
+            <span className="block text-[12px] text-neutral-500" data-testid="save-pdf-applied">
+              {t('Includes: {list}', { list: p.applied.join(' · ') })}
+            </span>
+          )}
+          <span className="block truncate text-[12px] text-neutral-500" title={p.filename}>
+            {t('File name: {name}', { name: p.filename })}
+          </span>
         </p>
 
         <div className="mt-3 flex items-center justify-between gap-2">
@@ -198,7 +273,7 @@ export function SavePdfDialog(p: {
               onClick={() => p.onSave(layout)}
               className="rounded-md bg-accent px-4 py-1.5 font-medium text-white hover:bg-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
             >
-              {t('Save PDF')}
+              {t('Save')}
             </button>
           </div>
         </div>

@@ -38,6 +38,11 @@ export function tMsg(text: string): string {
   return zh ? zh.replace(/\{(\d+)\}/g, (_, i: string) => nums[Number(i)] ?? '') : text;
 }
 
+/** A date in the interface's language, not the browser's, so one page doesn't mix the two. */
+export function formatDate(d: Date | number | string, opts?: Intl.DateTimeFormatOptions): string {
+  return new Date(d).toLocaleString(lang === 'zh-CN' ? 'zh-CN' : undefined, opts);
+}
+
 /** The text in the current language, with `{name}` filled from `vars`. */
 export function t(text: string, vars?: Record<string, string | number>): string {
   let out = lang === 'zh-CN' ? (ZH_CN[text] ?? text) : text;

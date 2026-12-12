@@ -124,6 +124,8 @@ export function OriginalPanel(p: {
   height: number;
   dpr: number;
   busy: boolean;
+  /** What the PDF and Print add (marks, filter…), so the image buttons' "as taken" is plain. */
+  applied: string[];
   onSavePdf: () => void;
   onSaveImage: () => void;
   onCopy: () => void;
@@ -148,11 +150,11 @@ export function OriginalPanel(p: {
           type="button"
           disabled={p.busy}
           onClick={p.onSavePdf}
-          className="flex w-full items-center gap-2.5 rounded-md bg-accent px-3 py-2 text-left font-medium text-white hover:bg-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
+          className={action}
         >
-          <FileText aria-hidden size={16} />
+          <FileText aria-hidden size={16} className="text-accent" />
           <span className="flex-1">{t('Save as PDF…')}</span>
-          <kbd className="text-[11px] font-normal opacity-80">Ctrl+S</kbd>
+          <kbd className="text-[11px] font-normal text-neutral-500">Ctrl+S</kbd>
         </button>
         <button type="button" disabled={p.busy} onClick={p.onSaveImage} className={action}>
           <ImageDown aria-hidden size={16} className="text-accent" />
@@ -167,6 +169,13 @@ export function OriginalPanel(p: {
           {t('Print')}
         </button>
       </div>
+      {p.applied.length > 0 && (
+        <p className="pt-2 text-[12px] text-neutral-500" data-testid="original-applied">
+          {t('PDF and Print include: {list}. The image and Copy are as taken.', {
+            list: p.applied.join(' · '),
+          })}
+        </p>
+      )}
       <h3 className="pt-4 pb-1 text-[12px] font-medium text-neutral-500 uppercase">{t('Edit')}</h3>
       <div>
         <button type="button" onClick={p.onMarkup} className={edit}>

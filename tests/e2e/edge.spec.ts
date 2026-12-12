@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import type { BrowserContext, Page, Worker } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { PDFDocument } from 'pdf-lib';
-import { expect, test, FIXTURES } from './fixtures';
+import { expect, test, FIXTURES, savePdf } from './fixtures';
 
 /** Edge cases across the extension: odd pages, odd input, odd use of the UI. */
 
@@ -65,7 +65,7 @@ test('a page shorter than one sheet: one page, saved as a one-page PDF', async (
   await expect(studio.getByText(/· 1 page$/)).toBeVisible();
   await expect(studio.getByTestId('estimate')).toHaveText(/^PDF size: /);
   const dl = studio.waitForEvent('download');
-  await studio.getByRole('button', { name: 'Save PDF' }).click();
+  await savePdf(studio);
   const pdf = await PDFDocument.load(readFileSync(await (await dl).path()));
   expect(pdf.getPageCount()).toBe(1);
 });
@@ -76,7 +76,7 @@ test('a title full of forbidden characters becomes a safe file name', async ({
 }) => {
   const studio = await capture(context, serviceWorker, 'hostile-title.html');
   const dl = studio.waitForEvent('download');
-  await studio.getByRole('button', { name: 'Save PDF' }).click();
+  await savePdf(studio);
   await dl;
   const name = await lastDownload(serviceWorker);
   expect(name).toMatch(/\.pdf$/);
@@ -96,7 +96,7 @@ test.describe('where the file system cannot hold the title', () => {
   }) => {
     const studio = await capture(context, serviceWorker, 'hostile-title.html');
     const dl = studio.waitForEvent('download');
-    await studio.getByRole('button', { name: 'Save PDF' }).click();
+    await savePdf(studio);
     await dl;
     const name = await lastDownload(serviceWorker);
     expect(name).toMatch(/^[\x20-\x7e]+\.pdf$/);
@@ -146,7 +146,7 @@ test('corrupted settings in storage do not break the Studio', async ({
     // taken, ready to save; the PDF layer is ready too.
     await expect(studio.getByRole('button', { name: 'Save PDF…', exact: true })).toBeEnabled();
     await studio.getByRole('tab', { name: 'Pages' }).click();
-    await expect(studio.getByRole('button', { name: 'Save PDF' })).toBeEnabled();
+    await expect(studio.getByRole('button', { name: 'Save as PDF…' })).toBeEnabled();
     await studio.close();
   }
 });
@@ -155,15 +155,18 @@ test('double clicks and repeated Ctrl+S save one file', async ({ context, servic
   const studio = await capture(context, serviceWorker, 'article.html');
   let downloads = 0;
   studio.on('download', () => downloads++);
-  const save = studio.getByRole('button', { name: 'Save PDF' });
-  await save.dblclick();
+  await studio.getByRole('button', { name: 'Save as PDF…' }).dblclick();
+  const dialog = studio.getByTestId('save-pdf-dialog');
+  await dialog.getByRole('button', { name: 'Save', exact: true }).dblclick();
+  // Ctrl+S while it saves only opens the dialog again; Esc leaves it.
   await studio.keyboard.press('Control+s');
+  await studio.keyboard.press('Escape');
   await expect.poll(() => downloads, { timeout: 20_000 }).toBe(1);
   // Still one after the job has had time to finish.
   await studio.waitForTimeout(3000);
   expect(downloads).toBe(1);
   // Once idle, saving works again.
-  await save.click();
+  await savePdf(studio);
   await expect.poll(() => downloads, { timeout: 20_000 }).toBe(2);
 });
 
@@ -236,7 +239,7 @@ test('narrow window and dark mode', async ({ context, serviceWorker }) => {
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );
       expect(overflow, `${w}px, ${mode}`).toBeLessThanOrEqual(0);
-      await expect(studio.getByRole('button', { name: 'Save PDF' })).toBeInViewport();
+      await expect(studio.getByRole('button', { name: 'Save as PDF…' })).toBeInViewport();
     }
   }
   await studio.screenshot({ path: 'e2e-artifacts/edge-narrow-markup.png' });
@@ -357,7 +360,9 @@ test('break edits survive switching modes, undo/redo, and reloading the Studio',
   // Wait for the debounced project save, reload the Studio, and check the break edit stayed.
   await studio.waitForTimeout(350);
   await studio.reload();
-  await expect(studio.getByRole('button', { name: 'Save PDF' })).toBeVisible({ timeout: 60_000 });
+  await expect(studio.getByRole('button', { name: 'Save as PDF…' })).toBeVisible({
+    timeout: 60_000,
+  });
   expect(await ys()).toEqual(edited);
   await studio.getByRole('tab', { name: 'Breaks' }).click();
   await expect(studio.getByRole('button', { name: 'Reset breaks' })).toBeEnabled();

@@ -1672,7 +1672,7 @@ function readFlag(key: string): boolean {
     return false;
   }
 }
-function writeFlag(key: string, on: boolean): void {
+export function writeFlag(key: string, on: boolean): void {
   try {
     localStorage.setItem(key, on ? '1' : '0');
   } catch {

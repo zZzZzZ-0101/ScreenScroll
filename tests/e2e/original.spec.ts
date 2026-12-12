@@ -68,7 +68,7 @@ test('the Studio opens on the capture as taken; saving it ignores every PDF sett
   });
   // The header's main button saves the image as taken (Ctrl+S does the same).
   // Save as image, from the capture's own panel (the header's main button is Save PDF…).
-  await expect(studio.getByRole('button', { name: 'Save PDF…', exact: true })).toBeVisible();
+  await expect(studio.getByRole('button', { name: 'Save as PDF…', exact: true })).toBeVisible();
   const dl = studio.waitForEvent('download', { timeout: 60_000 });
   await studio
     .getByTestId('original-panel')
@@ -154,9 +154,9 @@ test('Save as PDF, FireShot-style: pages or one long page, from the capture as t
   await expect(dialog).toHaveCount(0);
 
   // Pages: the PDF has the pages the summary promised.
-  await studio.getByRole('button', { name: 'Save PDF…', exact: true }).click();
+  await studio.getByRole('button', { name: 'Save as PDF…', exact: true }).click();
   let dl = studio.waitForEvent('download', { timeout: 90_000 });
-  await dialog.getByRole('button', { name: 'Save PDF', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   let pdf = await PDFDocument.load(readFileSync((await (await dl).path())!));
   expect(pdf.getPageCount()).toBe(pages);
   await expect(dialog).toHaveCount(0);
@@ -168,13 +168,43 @@ test('Save as PDF, FireShot-style: pages or one long page, from the capture as t
     .click();
   await dialog.getByRole('radio', { name: /^One long page/ }).click();
   await expect(dialog.getByTestId('save-pdf-summary')).toContainText('1 page');
+  // The file name is said before saving.
+  await expect(dialog.getByTestId('save-pdf-summary')).toContainText('File name: Article fixture');
   dl = studio.waitForEvent('download', { timeout: 90_000 });
-  await dialog.getByRole('button', { name: 'Save PDF', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   pdf = await PDFDocument.load(readFileSync((await (await dl).path())!));
   expect(pdf.getPageCount()).toBe(1);
 
   // "Preview and adjust" goes to the PDF layer.
   await studio.keyboard.press('Control+s');
+  // The dialog remembers the layout chosen last time.
+  await expect(dialog.getByRole('radio', { name: /^One long page/ })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
   await dialog.getByRole('button', { name: /Preview and adjust/ }).click();
   await expect(studio.getByRole('tab', { name: 'Pages' })).toHaveAttribute('aria-selected', 'true');
+  // From the PDF layer too, the main button opens the same dialog.
+  await studio.keyboard.press('Control+s');
+  await expect(dialog).toBeVisible();
+});
+
+test('Save as PDF says what to check first: a forced cut and small text', async ({
+  context,
+  serviceWorker,
+}) => {
+  const studio = await capture(context, serviceWorker, 'tall-image.html');
+  await studio.waitForFunction(
+    () => 'slices' in ((window as unknown as { __spStudio?: object }).__spStudio ?? {}),
+  );
+  await studio.keyboard.press('Control+s');
+  const issues = studio.getByTestId('save-pdf-issues');
+  await expect(issues).toContainText('Before you save');
+  await expect(issues).toContainText('page break');
+  await studio.screenshot({ path: 'e2e-artifacts/save-pdf-issues.png' });
+  await issues.getByRole('button', { name: 'Review breaks' }).click();
+  await expect(studio.getByRole('tab', { name: 'Edit breaks' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
 });

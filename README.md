@@ -35,8 +35,9 @@ pnpm dist     # builds and refreshes extension/
    - **Save as image (PNG)**, **Copy to clipboard**, **Print**.
 3. Change things only if you want to, each a layer of its own:
    - **Mark up**: arrows, boxes, text, numbers, mosaic and blur, crop; find and hide personal details.
-   - **PDF → Pages**: paper and orientation, how the breaks are chosen, the suggestions ScreenScroll noticed (document pages, small text, pages without text), folded to one line each; **Page look** (filter, header and footer, watermark) and **More options** below. Save PDF there saves straight away.
-   - **PDF → Breaks**: drag, add or remove each page break.
+   - **PDF → Pages**: paper and orientation, how the breaks are chosen, the suggestions ScreenScroll noticed (document pages, small text, pages without text), folded to one line each; **Page look** (filter, header and footer, watermark) and **More options** below.
+   - **PDF → Edit breaks**: drag, add or remove each page break.
+   - **Save as PDF…** (Ctrl+S, from every view) opens one dialog: pages or one long page, paper and orientation, what to keep, the file name, and, before you save, anything to check (breaks that need a look, small text, personal details not hidden, a document with pages of its own), each with a link to fix it.
 
    The capture as taken never changes: **Original** always shows it. Settings → "The Studio opens on" can open on Pages instead.
 

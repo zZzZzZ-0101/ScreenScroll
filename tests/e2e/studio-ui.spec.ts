@@ -20,7 +20,9 @@ test('Studio UI: pages view, long strip with break editing, export panel', async
   }, `${FIXTURES}/article.html`);
   const studio = await studioPromise;
   await studio.setViewportSize({ width: 1400, height: 900 });
-  await expect(studio.getByRole('button', { name: 'Save PDF' })).toBeVisible({ timeout: 60_000 });
+  await expect(studio.getByRole('button', { name: 'Save as PDF…' })).toBeVisible({
+    timeout: 60_000,
+  });
   await expect(studio.getByTestId('pages-view')).toBeVisible();
   await studio.screenshot({ path: 'e2e-artifacts/studio-pages.png' });
 

@@ -9,6 +9,10 @@ import {
   gridOf,
   breaksToCheck,
   redactions,
+  isRedaction,
+  findSensitive,
+  printedTextSize,
+  FILTERS,
   emptyHistory,
   exportScale,
   pageDpi,
@@ -84,10 +88,10 @@ import { DEFAULT_PANEL, SidePanel, type PanelPrefs } from './components/SidePane
 import { ZoomControl, stepZoom, type Zoom } from './components/ZoomControl';
 import { useTheme } from '@/shared/theme';
 import type { Theme } from '@/shared/settings';
-import { BreaksPanel, PagesPanel } from './components/Panel';
+import { BreaksPanel, PagesPanel, writeFlag } from './components/Panel';
 import { DetailsPanel } from './components/DetailsPanel';
 import { OriginalPanel, OriginalView } from './components/OriginalView';
-import { SavePdfDialog } from './components/SavePdfDialog';
+import { SavePdfDialog, type SaveIssue } from './components/SavePdfDialog';
 import { Shortcuts } from './components/Shortcuts';
 import { buildDetails } from '@/studio/engine/details';
 import { DEFAULT_ENGINE, pagesNeedingOcr } from '@screenscroll/core/ocr';
@@ -98,7 +102,7 @@ import { PagesView } from './components/PagesView';
 import { StripView } from './components/StripView';
 import { Thumbnails } from './components/Thumbnails';
 import { exportDebugOverlay } from './debug-export';
-import { t, tMsg } from '@/shared/i18n';
+import { t, tMsg, formatDate } from '@/shared/i18n';
 
 const measureCtx = new OffscreenCanvas(1, 1).getContext('2d')!;
 function measureTextPx(px: number) {
@@ -150,7 +154,7 @@ const LAYERS: Array<{
     label: 'PDF',
     modes: [
       ['pages', 'Pages', FileText, 'See the pages as they will be saved'],
-      ['breaks', 'Breaks', SeparatorHorizontal, 'Move, add or remove page breaks'],
+      ['breaks', 'Edit breaks', SeparatorHorizontal, 'Move, add or remove page breaks'],
     ],
   },
 ];
@@ -186,7 +190,7 @@ export function App() {
   }, []);
   const [theme, setTheme] = useTheme();
   const [history, setHistory] = useState<History<Project>>(() => emptyHistory(EMPTY_PROJECT));
-  const [tool, setTool] = useState<Tool>('rect');
+  const [tool, setTool] = useState<Tool>('select');
   const [style, setStyle] = useState<Style>(DEFAULT_STYLE);
   const [selected, setSelected] = useState<string | null>(null);
   const project = history.present;
@@ -778,6 +782,90 @@ export function App() {
     [session, settings],
   );
 
+  // What the PDF carries beyond the capture, said wherever the PDF and the image differ.
+  const applied = useMemo(() => {
+    if (!settings) return [];
+    const out: string[] = [];
+    const marks = annotations.filter((a) => !isRedaction(a)).length;
+    const hidden = annotations.length - marks;
+    if (marks) out.push(t(marks === 1 ? '{n} mark' : '{n} marks', { n: marks }));
+    if (hidden) out.push(t(hidden === 1 ? '{n} hidden area' : '{n} hidden areas', { n: hidden }));
+    const filter = FILTERS.find((f) => f.id === settings.pdf.filter);
+    if (filter && filter.id !== 'original') out.push(t(filter.name));
+    if (settings.pdf.watermark.text.trim())
+      out.push(t('watermark “{text}”', { text: settings.pdf.watermark.text.trim() }));
+    if (result?.ok && result.crop.cropped) out.push(t('side margins cropped'));
+    return out;
+  }, [annotations, settings, result]);
+
+  // What to look at before saving; each says where to fix it.
+  const saveIssues = useMemo((): SaveIssue[] => {
+    if (!settings || !result?.ok) return [];
+    const go = (v: View) => () => {
+      setShowSavePdf(false);
+      setView(v);
+    };
+    // Seams realigned, or alignment turned off, are information, not something to check.
+    // A break's own warning is said once, by the "breaks need a look" line below.
+    const breakWarnings = new Set(slices.flatMap((sl) => sl.warnings).map(tMsg));
+    const out: SaveIssue[] = warningItems
+      .filter(
+        (w) =>
+          !breakWarnings.has(w.text) &&
+          (w.action !== 'toggle-seams' ||
+            w.page !== undefined ||
+            w.text === t('A screen seam could not be verified (content changed while capturing).')),
+      )
+      .map((w) => ({ text: w.text }));
+    if (checks.length)
+      out.push({
+        text: t(checks.length === 1 ? '{n} page break needs a look.' : '{n} page breaks need a look.', {
+          n: checks.length,
+        }),
+        action: { label: t('Review breaks'), run: go('breaks') },
+      });
+    if (fontPx && !result.sheets) {
+      const size = printedTextSize(fontPx, settings.page, result.crop.x1 - result.crop.x0);
+      if (size.pt < 8)
+        out.push({
+          text:
+            size.turnedPt > size.pt
+              ? t('Text prints at {pt} pt, which is small; {other} gives {better} pt.', {
+                  pt: size.pt.toFixed(1),
+                  better: size.turnedPt.toFixed(1),
+                  other: t(settings.page.orientation === 'landscape' ? 'Portrait' : 'Landscape'),
+                })
+              : t('Text prints at {pt} pt, which is small.', { pt: size.pt.toFixed(1) }),
+        });
+    }
+    if (analysis?.sheets && !result.sheets)
+      out.push({
+        text: t('This looks like a document with pages of its own.'),
+        action: {
+          label: t('Use its pages'),
+          run: () => {
+            // Land on the suggestion itself, unfolded.
+            writeFlag('sp-suggestions', true);
+            go('pages')();
+          },
+        },
+      });
+    if (!annotations.some(isRedaction)) {
+      const personal = findSensitive(allRuns).length;
+      if (personal)
+        out.push({
+          text: t(
+            personal === 1
+              ? '{n} personal detail found in the text, not hidden.'
+              : '{n} personal details found in the text, not hidden.',
+            { n: personal },
+          ),
+          action: { label: t('Hide in Mark up'), run: go('markup') },
+        });
+    }
+    return out;
+  }, [settings, result, warningItems, slices, checks, fontPx, analysis, annotations, allRuns]);
+
   const run = useCallback(
     async (
       label: string,
@@ -1199,9 +1287,8 @@ export function App() {
         void doDebug();
       } else if (mod && e.key.toLowerCase() === 's') {
         e.preventDefault();
-        // The main button's action: the image as taken in Original, the PDF elsewhere.
-        if (view === 'original') setShowSavePdf(true);
-        else void doExport('pdf');
+        // One way to save a PDF from every view: the dialog, which shows what to check.
+        setShowSavePdf(true);
       } else if (mod && e.shiftKey && e.key.toLowerCase() === 'c') {
         e.preventDefault();
         void doCopy();
@@ -1295,7 +1382,7 @@ export function App() {
       return '';
     }
   })();
-  const captured = new Date(activeSession.session.capturedAt).toLocaleString(undefined, {
+  const captured = formatDate(activeSession.session.capturedAt, {
     day: 'numeric',
     month: 'short',
     hour: '2-digit',
@@ -1319,6 +1406,7 @@ export function App() {
         height={activeSession.height}
         dpr={activeSession.dpr}
         busy={!!busy}
+        applied={applied}
         onSavePdf={() => setShowSavePdf(true)}
         onSaveImage={() => void doOriginal('save')}
         onCopy={() => void doOriginal('copy')}
@@ -1488,8 +1576,8 @@ export function App() {
                 <span aria-hidden className="mx-1 h-4 w-px bg-neutral-300 dark:bg-neutral-600" />
               )}
               {layer.label && (
-                <span className="px-1.5 text-[11px] font-semibold tracking-wide text-neutral-400 uppercase">
-                  {t(layer.label)}
+                <span className="pr-1 pl-1.5 text-[12px] font-semibold text-neutral-600 dark:text-neutral-300">
+                  {t(layer.label)}:
                 </span>
               )}
               {layer.modes.map(([v, label, Icon, hint]) => (
@@ -1614,15 +1702,13 @@ export function App() {
             onTheme={setTheme}
           />
           <SaveMenu
-            primary={
-              view === 'original'
-                ? {
-                    label: t('Save PDF…'),
-                    title: t('Save as PDF: pages or one long page (Ctrl+S)'),
-                    onClick: () => setShowSavePdf(true),
-                  }
-                : undefined
-            }
+            primary={{
+              label: t('Save as PDF…'),
+              title: t('Save as PDF: pages or one long page (Ctrl+S)'),
+              onClick: () => setShowSavePdf(true),
+            }}
+            original={view === 'original'}
+            onOriginal={(action) => void doOriginal(action)}
             disabled={!!busy || !result.ok}
             onExport={doExport}
             onCopy={doCopy}
@@ -1868,6 +1954,9 @@ export function App() {
             w: Math.round(activeSession.width * activeSession.dpr),
             h: Math.round(activeSession.height * activeSession.dpr),
           }}
+          issues={saveIssues}
+          applied={applied}
+          filename={filename('pdf')}
           busy={!!busy}
           onSave={(layout) => {
             setShowSavePdf(false);
