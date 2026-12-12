@@ -906,4 +906,7 @@ export const ZH_CN: Record<string, string> = {
   "Copy image as taken": "复制原样图片",
   "One long image with marks (PNG)": "带标注的长图 (PNG)",
   "Pages, like a document": "多页文档",
+  "{option}: {pt}": "{option}：{pt}",
+  "Scrolls": "滚动",
+  "Stays still": "不动",
 };

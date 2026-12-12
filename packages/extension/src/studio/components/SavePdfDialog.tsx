@@ -66,7 +66,19 @@ export function SavePdfDialog(p: {
     writeLayout(l);
   };
   const save = useRef<HTMLButtonElement>(null);
-  useEffect(() => save.current?.focus(), []);
+  const dialog = useRef<HTMLElement>(null);
+  // Focus Save; while a save is still running Save is disabled, so the dialog itself takes
+  // focus, and Esc closes it wherever focus is.
+  useEffect(() => {
+    if (save.current && !save.current.disabled) save.current.focus();
+    else dialog.current?.focus();
+  }, []);
+  const { onClose } = p;
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    addEventListener('keydown', esc);
+    return () => removeEventListener('keydown', esc);
+  }, [onClose]);
   const page = p.settings.page;
   const pdf = p.settings.pdf;
   const paperId = typeof page.paper === 'string' ? page.paper : 'custom';
@@ -105,14 +117,15 @@ export function SavePdfDialog(p: {
       onClick={p.onClose}
     >
       <section
+        ref={dialog}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={t('Save as PDF')}
         data-testid="save-pdf-dialog"
-        className="w-[30rem] max-w-full rounded-xl border border-neutral-200 bg-white p-4 text-[13px] shadow-xl dark:border-neutral-700 dark:bg-neutral-900"
+        className="w-[30rem] max-w-full rounded-xl border outline-none border-neutral-200 bg-white p-4 text-[13px] shadow-xl dark:border-neutral-700 dark:bg-neutral-900"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
-          if (e.key === 'Escape') p.onClose();
           if (e.key === 'Enter' && (e.target as HTMLElement).tagName !== 'SELECT') {
             e.preventDefault();
             p.onSave(layout);

@@ -632,7 +632,10 @@ function TextSizeCard(p: {
               )
             }
           >
-            {t(page.orientation === 'landscape' ? 'Portrait' : 'Landscape')}: {pt(size.turnedPt)}
+            {t('{option}: {pt}', {
+              option: t(page.orientation === 'landscape' ? 'Portrait' : 'Landscape'),
+              pt: pt(size.turnedPt),
+            })}
           </button>
         )}
         {size.narrowPt !== null && !narrowSet && (
@@ -647,7 +650,7 @@ function TextSizeCard(p: {
               )
             }
           >
-            {t('Page width 1000 px')}: {pt(size.narrowPt)}
+            {t('{option}: {pt}', { option: t('Page width 1000 px'), pt: pt(size.narrowPt) })}
           </button>
         )}
         {undoButton}

@@ -340,8 +340,8 @@ export function App() {
               )}
               value={settings.capture.quiet && debuggerAvailable ? 'quiet' : 'screen'}
               options={[
-                ['screen', t('Page scrolls')],
-                ['quiet', t('Page stays still')],
+                ['screen', t('Scrolls')],
+                ['quiet', t('Stays still')],
               ]}
               disabledOption={(v) =>
                 v === 'quiet' && !debuggerAvailable ? t('Requires Chrome or Edge.') : undefined

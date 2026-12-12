@@ -142,11 +142,11 @@ baseTest(
       const popupRadio = (group: string, name: string) =>
         popup.getByRole('radiogroup', { name: group }).getByRole('radio', { name });
 
-      await expect(popupRadio('While capturing', 'Page scrolls')).toBeChecked();
+      await expect(popupRadio('While capturing', 'Scrolls')).toBeChecked();
       await expect(popupRadio('Sharpness', '1×')).toBeChecked();
 
-      await popupRadio('While capturing', 'Page stays still').click();
-      await expect(popupRadio('While capturing', 'Page stays still')).toBeChecked();
+      await popupRadio('While capturing', 'Stays still').click();
+      await expect(popupRadio('While capturing', 'Stays still')).toBeChecked();
       await popupRadio('Sharpness', '2×').click();
       await expect(popupRadio('Sharpness', '2×')).toBeChecked();
       await expect(popup.getByRole('alert').filter({ hasText: /permission|failed/i })).toHaveCount(
@@ -168,8 +168,8 @@ baseTest(
         .toMatchObject({ quiet: true, resolution: 'max' });
 
       // Switch back to On screen and 1×.
-      await popupRadio('While capturing', 'Page scrolls').click();
-      await expect(popupRadio('While capturing', 'Page scrolls')).toBeChecked();
+      await popupRadio('While capturing', 'Scrolls').click();
+      await expect(popupRadio('While capturing', 'Scrolls')).toBeChecked();
       await popupRadio('Sharpness', '1×').click();
       await expect(popupRadio('Sharpness', '1×')).toBeChecked();
       await expect(popup.getByRole('alert').filter({ hasText: /permission|failed/i })).toHaveCount(
