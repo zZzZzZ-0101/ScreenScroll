@@ -98,7 +98,7 @@ import { PagesView } from './components/PagesView';
 import { StripView } from './components/StripView';
 import { Thumbnails } from './components/Thumbnails';
 import { exportDebugOverlay } from './debug-export';
-import { t } from '@/shared/i18n';
+import { t, tMsg } from '@/shared/i18n';
 
 const measureCtx = new OffscreenCanvas(1, 1).getContext('2d')!;
 function measureTextPx(px: number) {
@@ -560,15 +560,15 @@ export function App() {
       const m = /^Page (\d+):/.exec(text);
       const pageNum = m ? Math.min(Math.max(0, slices.length - 1), Math.max(0, Number(m[1]) - 1)) : undefined;
       list.push({
-        text,
+        text: tMsg(text),
         page: pageNum,
         action: text === OVERLAY_WARNING ? 'recapture' : undefined,
       });
     };
     if (activeSession.session.status === 'cancelled')
-      list.push({ text: 'Capture was cancelled; this is what was captured.' });
+      list.push({ text: t('Capture was cancelled; this is what was captured.') });
     if (activeSession.session.status === 'error')
-      list.push({ text: 'Capture stopped early; this is what was captured.' });
+      list.push({ text: t('Capture stopped early; this is what was captured.') });
     for (const w of activeSession.session.warnings) pushRaw(w);
     if (project.rawSeams) {
       list.push({
@@ -1890,7 +1890,6 @@ const THEMES: Array<[Theme, string, typeof Sun]> = [
   ['dark', 'Dark', Moon],
 ];
 
-/** One button that cycles system → light → dark; its label says which is on. */
 /**
  * What is used now and then (the numbers behind the pages, the keys, the theme), folded
  * into one menu so the header keeps to what a capture needs.
@@ -1974,7 +1973,7 @@ function MoreMenu(p: {
                   role="radio"
                   aria-checked={p.theme === v}
                   onClick={() => p.onTheme(v)}
-                  className={`flex flex-1 items-center justify-center gap-1 rounded border px-1.5 py-1 text-[12px] ${p.theme === v ? 'border-accent bg-accent/10 text-accent' : 'border-neutral-300 dark:border-neutral-700'}`}
+                  className={`flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded border px-1.5 py-1 text-[12px] ${p.theme === v ? 'border-accent bg-accent/10 text-accent' : 'border-neutral-300 dark:border-neutral-700'}`}
                 >
                   <Icon aria-hidden size={13} />
                   {t(label)}

@@ -25,6 +25,8 @@ export interface SettingEntry {
   recommended: string | number | boolean;
   /** Why the recommended value, when it isn't obvious. */
   why?: string;
+  /** Why the default differs from the recommended value, when it does. */
+  defaultWhy?: string;
 }
 
 export type Section =
@@ -73,12 +75,12 @@ export const SETTINGS: SettingEntry[] = [
   {
     id: 'capture.quiet',
     section: 'Capture',
-    label: 'Scrolling',
-    help: 'On screen: the page scrolls while it is captured. In background: the page stays where you are and each screen is taken from the page’s layout (Chrome shows a "debugging" bar meanwhile, and asks for permission once). Scroll areas inside a page are still captured by scrolling.',
+    label: 'While capturing',
+    help: 'Page scrolls: the page moves down screen by screen while it is captured. Page stays still: a full-page capture leaves the page where you are and takes each screen from the page’s layout. Chrome asks for permission once, and shows a bar saying ScreenScroll is debugging this browser while it captures. Other modes, and scroll areas inside a page, still scroll.',
     kind: 'choice',
     choices: [
-      { value: 'screen', label: 'On screen' },
-      { value: 'quiet', label: 'In background' },
+      { value: 'screen', label: 'Page scrolls' },
+      { value: 'quiet', label: 'Page stays still' },
     ],
     get: (s) => (s.capture.quiet ? 'quiet' : 'screen'),
     set: (s, v) => ({ capture: { ...s.capture, quiet: v === 'quiet' } }),
@@ -89,10 +91,10 @@ export const SETTINGS: SettingEntry[] = [
     id: 'capture.resolution',
     section: 'Capture',
     label: 'Sharpness (resolution)',
-    help: 'Standard captures the pixels your screen shows. High (2×) and Maximum (3×) render the page at a higher density first, for crisp print. The browser shows a "debugging" bar while they capture, and asks for permission once.',
+    help: 'Standard captures the pixels your screen shows. High (2×) and Maximum (3×) render the page at a higher density first, for crisp print. Chrome asks for permission once, and shows a bar saying ScreenScroll is debugging this browser while they capture.',
     kind: 'choice',
     choices: [
-      { value: 'standard', label: 'Standard' },
+      { value: 'standard', label: 'Standard (1×)' },
       { value: 'high', label: 'High (2×)' },
       { value: 'max', label: 'Maximum (3×)' },
     ],
@@ -102,6 +104,7 @@ export const SETTINGS: SettingEntry[] = [
     }),
     recommended: 'high',
     why: 'Small print stays sharp on paper; files grow about 2–4×.',
+    defaultWhy: 'The default needs no extra permission and keeps files small.',
   },
   {
     id: 'capture.width',
@@ -120,12 +123,13 @@ export const SETTINGS: SettingEntry[] = [
       capture: { ...s.capture, width: Number(v) as Settings['capture']['width'] },
     }),
     recommended: '1000',
+    defaultWhy: 'The default never resizes your window.',
     why: 'On A4 portrait with 10 mm margins (190 mm = 539 pt across), 16 px text prints at 16 × 539 ÷ width: 8.6 pt at 1000 px, 7.2 pt at 1200 px, 6.0 pt at 1440 px. Books use 9–11 pt.',
   },
   {
     id: 'afterCapture',
     section: 'Capture',
-    label: 'After a capture',
+    label: 'After capture',
     help: 'Open the Studio to check the pages, or save the PDF straight away with automatic breaks.',
     kind: 'choice',
     choices: [
@@ -362,6 +366,7 @@ export const SETTINGS: SettingEntry[] = [
     set: (_s, v) => ({ keepDays: Number(v) }),
     recommended: 90,
     why: 'Long enough to re-export, short enough not to fill the disk.',
+    defaultWhy: 'By default nothing is deleted without you asking.',
   },
   {
     id: 'language',

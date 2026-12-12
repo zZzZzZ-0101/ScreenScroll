@@ -20,6 +20,24 @@ export function setLang(l: Lang): void {
   if (typeof document !== 'undefined') document.documentElement.lang = l === 'zh-CN' ? 'zh-CN' : 'en';
 }
 
+/**
+ * A message made outside the interface (core, the capture, the background), in English,
+ * sometimes "Page 5: …" or with numbers in it: translated when known, else as written.
+ * Messages with numbers are keyed with {0}, {1}… in their place.
+ */
+export function tMsg(text: string): string {
+  if (lang === 'en') return text;
+  const page = /^Page (\d+): ([\s\S]*)$/.exec(text);
+  if (page) return t('Page {n}: {text}', { n: page[1]!, text: tMsg(page[2]!) });
+  const failed = /^Capture failed: ([\s\S]*)$/.exec(text);
+  if (failed) return t('Capture failed: {why}', { why: tMsg(failed[1]!) });
+  if (text in ZH_CN) return t(text);
+  const nums: string[] = [];
+  const key = text.replace(/\d+(?:\.\d+)?/g, (n) => `{${nums.push(n) - 1}}`);
+  const zh = ZH_CN[key];
+  return zh ? zh.replace(/\{(\d+)\}/g, (_, i: string) => nums[Number(i)] ?? '') : text;
+}
+
 /** The text in the current language, with `{name}` filled from `vars`. */
 export function t(text: string, vars?: Record<string, string | number>): string {
   let out = lang === 'zh-CN' ? (ZH_CN[text] ?? text) : text;

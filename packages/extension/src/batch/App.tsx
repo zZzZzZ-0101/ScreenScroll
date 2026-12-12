@@ -14,7 +14,7 @@ import type { BatchCancel } from '@/shared/messages';
 import { isFileAccessAllowed } from '@/shared/capabilities';
 import { listCaptures, type StoredCapture } from '@/shared/db';
 import { MergeSheet } from '@/library/MergeSheet';
-import { t } from '@/shared/i18n';
+import { t, tMsg } from '@/shared/i18n';
 
 const ALL_SITES = { origins: ['<all_urls>'] };
 const button =
@@ -164,7 +164,7 @@ export function App() {
                       <span className="block truncate">{tab.title}</span>
                       {tab.blocked && (
                         <span className="block text-[12px]">
-                          {tab.blocked.split('. ')[0]?.replace(/\.?$/, '.')}
+                          {tMsg(tab.blocked)}
                         </span>
                       )}
                     </span>
@@ -314,7 +314,7 @@ function ItemRow({ item }: { item: BatchItem }) {
           <span className="sr-only">{t(word)}: </span>
           {item.label}
         </p>
-        {item.reason && <p className="text-[12px] text-neutral-500">{item.reason}</p>}
+        {item.reason && <p className="text-[12px] text-neutral-500">{tMsg(item.reason)}</p>}
       </div>
     </li>
   );

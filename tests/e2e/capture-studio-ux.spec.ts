@@ -142,11 +142,11 @@ baseTest(
       const popupRadio = (group: string, name: string) =>
         popup.getByRole('radiogroup', { name: group }).getByRole('radio', { name });
 
-      await expect(popupRadio('Scrolling', 'On screen')).toBeChecked();
+      await expect(popupRadio('While capturing', 'Page scrolls')).toBeChecked();
       await expect(popupRadio('Sharpness', '1×')).toBeChecked();
 
-      await popupRadio('Scrolling', 'In background').click();
-      await expect(popupRadio('Scrolling', 'In background')).toBeChecked();
+      await popupRadio('While capturing', 'Page stays still').click();
+      await expect(popupRadio('While capturing', 'Page stays still')).toBeChecked();
       await popupRadio('Sharpness', '2×').click();
       await expect(popupRadio('Sharpness', '2×')).toBeChecked();
       await expect(popup.getByRole('alert').filter({ hasText: /permission|failed/i })).toHaveCount(
@@ -168,8 +168,8 @@ baseTest(
         .toMatchObject({ quiet: true, resolution: 'max' });
 
       // Switch back to On screen and 1×.
-      await popupRadio('Scrolling', 'On screen').click();
-      await expect(popupRadio('Scrolling', 'On screen')).toBeChecked();
+      await popupRadio('While capturing', 'Page scrolls').click();
+      await expect(popupRadio('While capturing', 'Page scrolls')).toBeChecked();
       await popupRadio('Sharpness', '1×').click();
       await expect(popupRadio('Sharpness', '1×')).toBeChecked();
       await expect(popup.getByRole('alert').filter({ hasText: /permission|failed/i })).toHaveCount(
@@ -191,11 +191,11 @@ baseTest(
       const sharpRow = options.getByTestId('set-capture.resolution');
       const speedRow = options.getByTestId('set-capture.speed');
 
-      await expect(quietRow.getByRole('radio', { name: /^On screen/ })).toBeChecked();
+      await expect(quietRow.getByRole('radio', { name: /^Page scrolls/ })).toBeChecked();
       await expect(sharpRow.getByRole('radio', { name: /^Standard/ })).toBeChecked();
 
-      await quietRow.getByRole('radio', { name: /^In background/ }).click();
-      await expect(quietRow.getByRole('radio', { name: /^In background/ })).toBeChecked();
+      await quietRow.getByRole('radio', { name: /^Page stays still/ }).click();
+      await expect(quietRow.getByRole('radio', { name: /^Page stays still/ })).toBeChecked();
       await sharpRow.getByRole('radio', { name: /^High \(2×\)/ }).click();
       await expect(sharpRow.getByRole('radio', { name: /^High \(2×\)/ })).toBeChecked();
       await speedRow.getByRole('radio', { name: /^Fast/ }).click();
@@ -213,13 +213,13 @@ baseTest(
 
       // Reload options and verify persistence.
       await options.reload();
-      await expect(quietRow.getByRole('radio', { name: /^In background/ })).toBeChecked();
+      await expect(quietRow.getByRole('radio', { name: /^Page stays still/ })).toBeChecked();
       await expect(sharpRow.getByRole('radio', { name: /^Maximum \(3×\)/ })).toBeChecked();
 
       // Back to On screen / Standard cleanly.
-      await quietRow.getByRole('radio', { name: /^On screen/ }).click();
+      await quietRow.getByRole('radio', { name: /^Page scrolls/ }).click();
       await sharpRow.getByRole('radio', { name: /^Standard/ }).click();
-      await expect(quietRow.getByRole('radio', { name: /^On screen/ })).toBeChecked();
+      await expect(quietRow.getByRole('radio', { name: /^Page scrolls/ })).toBeChecked();
       await expect(sharpRow.getByRole('radio', { name: /^Standard/ })).toBeChecked();
       await expect(options.getByRole('alert')).toHaveCount(0);
       await expect

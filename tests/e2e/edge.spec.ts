@@ -144,7 +144,7 @@ test('corrupted settings in storage do not break the Studio', async ({
     expect(await slices(studio)).toBeGreaterThan(1);
     // Damaged settings fall back to the defaults, so the Studio opens on the capture as
     // taken, ready to save; the PDF layer is ready too.
-    await expect(studio.getByRole('button', { name: 'Save image', exact: true })).toBeEnabled();
+    await expect(studio.getByRole('button', { name: 'Save PDF…', exact: true })).toBeEnabled();
     await studio.getByRole('tab', { name: 'Pages' }).click();
     await expect(studio.getByRole('button', { name: 'Save PDF' })).toBeEnabled();
     await studio.close();

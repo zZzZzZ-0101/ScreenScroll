@@ -38,7 +38,7 @@ import {
 } from '@/shared/settings';
 import type { SeamInfo } from '@/studio/engine/analysis';
 import type { Edits } from '../App';
-import { t, t as tr } from '@/shared/i18n';
+import { t, t as tr, tMsg } from '@/shared/i18n';
 
 const field = 'flex items-center justify-between gap-2 py-1';
 const control =
@@ -905,8 +905,8 @@ export function PagesPanel(p: PagesProps) {
           size={14}
           className={`transition-transform ${look ? 'rotate-90' : ''}`}
         />
-        {t('Page look')}
-        <span className="font-normal text-[12px] text-neutral-500">
+        <span className="whitespace-nowrap">{t('Page look')}</span>
+        <span className="min-w-0 truncate font-normal text-[12px] text-neutral-500">
           {t('filter, header and footer, watermark')}
         </span>
       </button>
@@ -1220,7 +1220,7 @@ function ChecksCard(p: Pick<BreaksProps, 'checks' | 'page' | 'onJump'>) {
               className={`w-full rounded px-1 py-0.5 text-left hover:bg-amber-100 dark:hover:bg-amber-900 ${c.index + 1 === p.page ? 'font-medium' : ''}`}
               onClick={() => p.onJump(c.index)}
             >
-              {t('After page {n}: {reason}', { n: c.index + 1, reason: c.reason })}
+              {t('After page {n}: {reason}', { n: c.index + 1, reason: tMsg(c.reason) })}
             </button>
           </li>
         ))}
@@ -1268,15 +1268,12 @@ function PdfOptions({ settings, onSettings }: Pick<PagesProps, 'settings' | 'onS
           {t(label)}
         </label>
       ))}
-      <p className="pt-1 text-[12px] text-neutral-500">
-        {t('Filter, page labels and watermark: Mark up → Page.')}
-      </p>
     </div>
   );
 }
 
 /**
- * Mark up → Page → Filter: one line per filter (name, what it does); ⓘ opens what it is
+ * PDF → Pages → Page look → Filter: one line per filter (name, what it does); ⓘ opens what it is
  * for and the exact method and numbers. Applies to every page and every output.
  */
 function FilterPicker({ value, onChange }: { value: FilterId; onChange: (f: FilterId) => void }) {
@@ -1321,11 +1318,11 @@ function FilterPicker({ value, onChange }: { value: FilterId; onChange: (f: Filt
             {open === f.id && (
               <dl className="mb-2 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 rounded-md bg-neutral-50 p-2 text-[12px] dark:bg-neutral-800/60">
                 <dt className="text-neutral-500">{t('What')}</dt>
-                <dd>{f.details}</dd>
+                <dd>{tMsg(f.details)}</dd>
                 <dt className="text-neutral-500">{t('For')}</dt>
-                <dd>{f.bestFor}</dd>
+                <dd>{tMsg(f.bestFor)}</dd>
                 <dt className="text-neutral-500">{t('Not for')}</dt>
-                <dd>{f.notFor}</dd>
+                <dd>{tMsg(f.notFor)}</dd>
                 <dt className="text-neutral-500">{t('Method')}</dt>
                 <dd className="font-mono text-[11px] leading-snug">{f.params}</dd>
               </dl>
@@ -1444,7 +1441,7 @@ const WM_COLOURS: Array<[string, string]> = [
 ];
 
 /**
- * Mark up → Page: what goes on every page, like a scanning app: labels at the top and bottom
+ * PDF → Pages → Page look: what goes on every page, like a scanning app: labels at the top and bottom
  * (any text, with {date}, {page}…) and a watermark on every page or chosen pages.
  */
 export function PageMarkPanel({
@@ -1500,7 +1497,7 @@ export function PageMarkPanel({
               <option value="">{t('Presets…')}</option>
               {presets.labels.map((l, i) => (
                 <option key={`${l.name}-${i}`} value={i}>
-                  {l.name}
+                  {tMsg(l.name)}
                 </option>
               ))}
               <option value="none">{t('None')}</option>
@@ -1528,7 +1525,7 @@ export function PageMarkPanel({
       <PresetChips
         label={t('Label presets')}
         items={presets.labels}
-        name={(l) => l.name}
+        name={(l) => tMsg(l.name)}
         onChange={(labels) => setPresets({ labels })}
         saves={BANDS.map(([band]) => {
           const n = labelName(pdf[band]);
