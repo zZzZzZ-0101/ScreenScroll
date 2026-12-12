@@ -155,7 +155,8 @@ test('double clicks and repeated Ctrl+S save one file', async ({ context, servic
   const studio = await capture(context, serviceWorker, 'article.html');
   let downloads = 0;
   studio.on('download', () => downloads++);
-  await studio.getByRole('button', { name: 'Save as PDF…' }).dblclick();
+  // Saving goes through the dialog; a double click on its Save writes one file.
+  await studio.getByRole('button', { name: 'Save as PDF…' }).click();
   const dialog = studio.getByTestId('save-pdf-dialog');
   await dialog.getByRole('button', { name: 'Save', exact: true }).dblclick();
   // Ctrl+S while it saves only opens the dialog again; Esc leaves it.
